@@ -2,14 +2,12 @@
 
 namespace App\Repositories;
 
-use App\Constants\AppConstant;
 use App\Data\{{modelName}}Data;
 use App\Data\{{modelName}}FilterData;
 use App\Models\{{modelName}};
-use Exception;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Repository
 {
@@ -57,16 +55,15 @@ class {{modelName}}Repository
     }
 
     /**
-     * Get paginated {{modelNameSpaceCase}}s.
+     * Apply filters to {{modelNameSpaceCase}} query.
      *
+     * @param Builder ${{modelNameCamelCase}}Builder
      * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
      *
-     * @return LengthAwarePaginator
+     * @return Builder
      */
-    public function getPaginated({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): LengthAwarePaginator
+    public function applyFilters(Builder ${{modelNameCamelCase}}Builder, {{modelName}}FilterData ${{modelNameCamelCase}}FilterData): Builder
     {
-        ${{modelNameCamelCase}}Builder = {{modelName}}::query();
-
         if (!empty(${{modelNameCamelCase}}FilterData->meta->relations)) {
             ${{modelNameCamelCase}}Builder->with(${{modelNameCamelCase}}FilterData->meta->relations);
         }
@@ -76,10 +73,58 @@ class {{modelName}}Repository
         }
 
         if (!empty(${{modelNameCamelCase}}FilterData->meta->sortField)) {
-            ${{modelNameCamelCase}}Builder->orderBy(${{modelNameCamelCase}}FilterData->meta->sortField, ${{modelNameCamelCase}}FilterData->meta->sortDirection ?? AppConstant::DEFAULT_SORT_DIRECTION);
+            ${{modelNameCamelCase}}Builder->orderBy(${{modelNameCamelCase}}FilterData->meta->sortField, ${{modelNameCamelCase}}FilterData->meta->sortDirection);
         }
 
-        return ${{modelNameCamelCase}}Builder->paginate(${{modelNameCamelCase}}FilterData->meta->perPage);
+        return ${{modelNameCamelCase}}Builder;
+    }
+
+    /**
+     * Get paginated {{modelNameSpaceCasePlural}}.
+     *
+     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
+     *
+     * @return LengthAwarePaginator<{{modelName}}>
+     */
+    public function getPaginated({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): LengthAwarePaginator
+    {
+        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->paginate(${{modelNameCamelCase}}FilterData->meta->perPage);
+    }
+
+    /**
+     * Get all {{modelNameSpaceCasePlural}}.
+     *
+     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
+     *
+     * @return Collection<{{modelName}}>
+     */
+    public function getAll({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): Collection
+    {
+        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->get();
+    }
+
+    /**
+     * Get all {{modelNameSpaceCase}} ids.
+     *
+     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
+     *
+     * @return \Illuminate\Support\Collection<{{modelName}}>
+     */
+    public function getAllIds({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): \Illuminate\Support\Collection
+    {
+        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->pluck('id');
+    }
+
+    /**
+     * Count {{modelNameSpaceCasePlural}}.
+     *
+     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
+     *
+     * @return int
+     */
+    public function count({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): int
+    {
+        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->count();
     }
 
     /**
@@ -91,18 +136,43 @@ class {{modelName}}Repository
      */
     public function delete(int $id): bool
     {
-        ${{modelNameCamelCase}} = $this->findById($id);
+        return {{modelName}}::destroy($id) > 0;
+    }
 
-        if (empty(${{modelNameCamelCase}})) {
-            return false;
-        }
+    /**
+     * Delete {{modelNameSpaceCasePlural}}.
+     *
+     * @param array $ids
+     *
+     * @return bool
+     */
+    public function deleteMultiple(array $ids): bool
+    {
+        return {{modelName}}::destroy($ids) > 0;
+    }
 
-        try {
-            return (bool) ${{modelNameCamelCase}}->delete();
-        } catch (Exception $e) {
-            Log::error("Delete {{modelNameUpperWordSpaceCase}} Exception: {$e->getMessage()}");
-            return false;
-        }
+    /**
+     * Force delete {{modelNameSpaceCase}}.
+     *
+     * @param int $id
+     *
+     * @return bool
+     */
+    public function forceDelete(int $id): bool
+    {
+        return {{modelName}}::forceDestroy($id) > 0;
+    }
+
+    /**
+     * Force delete {{modelNameSpaceCasePlural}}.
+     *
+     * @param array $ids
+     *
+     * @return bool
+     */
+    public function forceDeleteMultiple(array $ids): bool
+    {
+        return {{modelName}}::forceDestroy($ids) > 0;
     }
 
 }
