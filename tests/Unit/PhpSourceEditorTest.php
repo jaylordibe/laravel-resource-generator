@@ -57,7 +57,7 @@ class PhpSourceEditorTest extends TestCase
     }
 
     #[Test]
-    public function testInsertBeforeLastRouteGroupCloseTargetsTheOutermostGroup(): void
+    public function testInsertIntoRouteGroupGuardedByTargetsTheOutermostGroup(): void
     {
         $source = <<<'PHP'
         <?php
@@ -70,7 +70,7 @@ class PhpSourceEditorTest extends TestCase
 
         PHP;
 
-        $result = PhpSourceEditor::insertBeforeLastRouteGroupClose($source, "\n    // new\n");
+        $result = PhpSourceEditor::insertIntoRouteGroupGuardedBy($source, "\n    // new\n", 'auth:api');
 
         $this->assertNotNull($result);
         // The insert must land after the inner group closes, not inside it.
@@ -78,9 +78,37 @@ class PhpSourceEditorTest extends TestCase
     }
 
     #[Test]
-    public function testInsertBeforeLastRouteGroupCloseReturnsNullWhenNoGroupExists(): void
+    public function testInsertIntoRouteGroupGuardedByReturnsNullWhenNoGroupExists(): void
     {
-        $this->assertNull(PhpSourceEditor::insertBeforeLastRouteGroupClose('<?php // no routes', 'x'));
+        $this->assertNull(PhpSourceEditor::insertIntoRouteGroupGuardedBy('<?php // no routes', 'x', 'auth:api'));
+    }
+
+    #[Test]
+    public function testInsertIntoRouteGroupGuardedBySkipsGroupsAfterItAndTheGuardInComments(): void
+    {
+        $source = "<?php\n\nRoute::middleware(['auth:api', 'throttle:api'])->group(function () {\n    Route::get('/a', fn () => \"{\$x}\");\n});\n\n// auth:api is not applied below\nRoute::middleware('throttle:public')->group(function () {\n});\n";
+
+        $result = PhpSourceEditor::insertIntoRouteGroupGuardedBy($source, "    // new\n", 'auth:api');
+
+        $this->assertSame("<?php\n\nRoute::middleware(['auth:api', 'throttle:api'])->group(function () {\n    Route::get('/a', fn () => \"{\$x}\");\n    // new\n});\n\n// auth:api is not applied below\nRoute::middleware('throttle:public')->group(function () {\n});\n", $result);
+    }
+
+    #[Test]
+    public function testInsertIntoRouteGroupGuardedByIgnoresTheGuardOutsideAGroupCall(): void
+    {
+        $source = "<?php\n\nRoute::get('/x', fn () => 1)->middleware('auth:api');\nRoute::middleware('throttle:public')->group(function () {\n});\n";
+
+        $this->assertNull(PhpSourceEditor::insertIntoRouteGroupGuardedBy($source, 'x', 'auth:api'));
+    }
+
+    #[Test]
+    public function testInsertAfterLastEnumCaseIgnoresSwitchCasesInMethods(): void
+    {
+        $source = "<?php\n\nenum P: string\n{\n\n    case A = 'a';\n\n    public function label(): string\n    {\n        switch (\$this) {\n            case self::A: return 'A';\n        }\n    }\n\n}\n";
+
+        $result = PhpSourceEditor::insertAfterLastEnumCase($source, "    case C = 'c';\n");
+
+        $this->assertStringContainsString("    case A = 'a';\n    case C = 'c';\n\n    public function label()", (string) $result);
     }
 
     #[Test]
@@ -102,6 +130,29 @@ class PhpSourceEditorTest extends TestCase
         $source = "<?php\n\nRoute::get('/', []);\n";
 
         $this->assertSame($source, PhpSourceEditor::insertAfterLastUseStatement($source, "use A;\n"));
+    }
+
+    public function testInsertAfterLastUseStatementIgnoresUseInsideWordsCommentsAndClosures(): void
+    {
+        $source = "<?php\n\nuse A\\B;\n\nRoute::group(function () use (\$x) {\n    // because\n});\n";
+
+        $result = PhpSourceEditor::insertAfterLastUseStatement($source, "use C\\D;\n");
+
+        $this->assertSame("<?php\n\nuse A\\B;\nuse C\\D;\n\nRoute::group(function () use (\$x) {\n    // because\n});\n", $result);
+    }
+
+    public function testInsertAfterLastEnumCasePlacesLinesBelowTheLastCase(): void
+    {
+        $source = "<?php\n\nenum P: string\n{\n\n    case A = 'a';\n    case B = 'b';\n\n    public static function x(): void\n    {\n    }\n\n}\n";
+
+        $result = PhpSourceEditor::insertAfterLastEnumCase($source, "    case C = 'c';\n");
+
+        $this->assertSame("<?php\n\nenum P: string\n{\n\n    case A = 'a';\n    case B = 'b';\n    case C = 'c';\n\n    public static function x(): void\n    {\n    }\n\n}\n", $result);
+    }
+
+    public function testInsertAfterLastEnumCaseReturnsNullWithoutACase(): void
+    {
+        $this->assertNull(PhpSourceEditor::insertAfterLastEnumCase("<?php\n\nenum P\n{\n}\n", "    case C = 'c';\n"));
     }
 
 }

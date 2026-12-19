@@ -6,7 +6,6 @@ use App\Data\{{modelName}}Data;
 use App\Data\{{modelName}}FilterData;
 use App\Models\{{modelName}};
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Repository
@@ -92,42 +91,6 @@ class {{modelName}}Repository
     }
 
     /**
-     * Get all {{modelNameSpaceCasePlural}}.
-     *
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
-     *
-     * @return Collection<{{modelName}}>
-     */
-    public function getAll({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): Collection
-    {
-        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->get();
-    }
-
-    /**
-     * Get all {{modelNameSpaceCase}} ids.
-     *
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
-     *
-     * @return \Illuminate\Support\Collection<{{modelName}}>
-     */
-    public function getAllIds({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): \Illuminate\Support\Collection
-    {
-        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->pluck('id');
-    }
-
-    /**
-     * Count {{modelNameSpaceCasePlural}}.
-     *
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
-     *
-     * @return int
-     */
-    public function count({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): int
-    {
-        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->count();
-    }
-
-    /**
      * Delete {{modelNameSpaceCase}}.
      *
      * @param int $id
@@ -137,42 +100,6 @@ class {{modelName}}Repository
     public function delete(int $id): bool
     {
         return {{modelName}}::destroy($id) > 0;
-    }
-
-    /**
-     * Delete {{modelNameSpaceCasePlural}}.
-     *
-     * @param array $ids
-     *
-     * @return bool
-     */
-    public function deleteMultiple(array $ids): bool
-    {
-        return {{modelName}}::destroy($ids) > 0;
-    }
-
-    /**
-     * Force delete {{modelNameSpaceCase}}.
-     *
-     * @param int $id
-     *
-     * @return bool
-     */
-    public function forceDelete(int $id): bool
-    {
-        return {{modelName}}::forceDestroy($id) > 0;
-    }
-
-    /**
-     * Force delete {{modelNameSpaceCasePlural}}.
-     *
-     * @param array $ids
-     *
-     * @return bool
-     */
-    public function forceDeleteMultiple(array $ids): bool
-    {
-        return {{modelName}}::forceDestroy($ids) > 0;
     }
 
 }

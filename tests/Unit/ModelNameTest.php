@@ -74,6 +74,7 @@ class ModelNameTest extends TestCase
         $this->assertSame('APP-VERSIONS', $tokens['{{modelNameUpperKebabCasePlural}}']);
         $this->assertSame('app_version', $tokens['{{modelNameSnakeCase}}']);
         $this->assertSame('app_versions', $tokens['{{modelNameSnakeCasePlural}}']);
+        $this->assertSame('APP_VERSION', $tokens['{{modelNameUpperSnakeCase}}']);
         $this->assertSame('APP_VERSIONS', $tokens['{{modelNameUpperSnakeCasePlural}}']);
         $this->assertSame('app version', $tokens['{{modelNameSpaceCase}}']);
         $this->assertSame('app versions', $tokens['{{modelNameSpaceCasePlural}}']);
@@ -87,7 +88,7 @@ class ModelNameTest extends TestCase
     {
         $tokens = ModelName::tokens('AppVersion');
 
-        $this->assertCount(15, $tokens);
+        $this->assertCount(16, $tokens);
         $this->assertSame(array_unique(array_keys($tokens)), array_keys($tokens));
     }
 
@@ -116,6 +117,15 @@ class ModelNameTest extends TestCase
     public function testRoutePrefixIsKebabCasePlural(): void
     {
         $this->assertSame('app-versions', ModelName::routePrefix('AppVersion'));
+    }
+
+    public function testPermissionsGateCreateUpdateAndDelete(): void
+    {
+        $this->assertSame([
+            'CREATE_APP_VERSION' => 'create_app_version',
+            'UPDATE_APP_VERSION' => 'update_app_version',
+            'DELETE_APP_VERSION' => 'delete_app_version',
+        ], ModelName::permissions('AppVersion'));
     }
 
 }

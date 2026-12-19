@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\{{modelName}};
+use App\Models\User;
+use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -11,99 +13,90 @@ class {{modelName}}FeatureTest extends TestCase
 
     private string $resource = '/api/{{modelNameKebabCasePlural}}';
 
+    /**
+     * A payload that passes {{modelName}}Request's rules. Fill it in as you add rules: the
+     * request is validated before the controller's permission check runs, so an invalid
+     * payload would answer 422 and the forbidden test below would stop testing the gate.
+     *
+     * @return array<string, mixed>
+     */
+    private function validPayload(): array
+    {
+        return [];
+    }
+
     #[Test]
     public function testCreate(): void
     {
-        $token = $this->loginSystemAdminUser();
-        $payload = [];
-        $response = $this->withToken($token)->post($this->resource, $payload);
+        $this->actingAsSystemAdmin();
+        $payload = $this->validPayload();
+        $response = $this->post($this->resource, $payload);
 
-        $expected = [];
-        $response->assertCreated()->assertJson($expected);
+        $response->assertCreated()->assertJson($payload);
+    }
+
+    #[Test]
+    public function testWritesNeedTheirPermission(): void
+    {
+        Passport::actingAs(User::factory()->create());
+        /** @var {{modelName}} ${{modelNameCamelCase}} */
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
+        $before = ${{modelNameCamelCase}}->refresh()->getAttributes();
+        $payload = $this->validPayload();
+
+        $this->post($this->resource, $payload)->assertForbidden();
+        $this->put("{$this->resource}/{${{modelNameCamelCase}}->id}", $payload)->assertForbidden();
+        $this->delete("{$this->resource}/{${{modelNameCamelCase}}->id}")->assertForbidden();
+
+        // A 403 is not enough: nothing may have been written before the check refused it.
+        $this->assertSame($before, ${{modelNameCamelCase}}->refresh()->getAttributes());
+        $this->assertSame(1, {{modelName}}::withTrashed()->count());
     }
 
     #[Test]
     public function testGetPaginated(): void
     {
-        $token = $this->loginSystemAdminUser();
+        $this->actingAsSystemAdmin();
         {{modelName}}::factory()->count(15)->create();
-        $response = $this->withToken($token)->get($this->resource);
+        $response = $this->get($this->resource);
 
-        $expected = [
-            'data',
-            'links',
-            'meta'
-        ];
-        $response->assertOk()->assertJsonStructure($expected);
-
-        $data = $response->json('data');
-        $this->assertIsArray($data);
-        $this->assertNotEmpty($data);
-
-        $links = $response->json('links');
-        $this->assertIsArray($links);
-        $this->assertNotEmpty($links);
-
-        $meta = $response->json('meta');
-        $this->assertIsArray($meta);
-        $this->assertNotEmpty($meta);
-    }
-
-    #[Test]
-    public function testGetAll(): void
-    {
-        $token = $this->loginSystemAdminUser();
-        {{modelName}}::factory()->count(15)->create();
-        $response = $this->withToken($token)->get("{$this->resource}/all");
-        $response->assertOk();
-
-        $data = $response->json();
-        $this->assertIsArray($data);
-        $this->assertNotEmpty($data);
+        $response->assertOk()->assertJsonStructure(['data', 'links', 'meta']);
+        $this->assertNotEmpty($response->json('data'));
     }
 
     #[Test]
     public function testGetById(): void
     {
-        $token = $this->loginSystemAdminUser();
+        $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
         ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $response = $this->withToken($token)->get("{$this->resource}/{${{modelNameCamelCase}}->id}");
+        $response = $this->get("{$this->resource}/{${{modelNameCamelCase}}->id}");
 
-        $expected = [
-            'id' => ${{modelNameCamelCase}}->id
-        ];
-        $response->assertOk()->assertJson($expected);
+        $response->assertOk()->assertJson(['id' => ${{modelNameCamelCase}}->id]);
     }
 
     #[Test]
     public function testUpdate(): void
     {
-        $token = $this->loginSystemAdminUser();
+        $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
         ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $payload = [];
-        $response = $this->withToken($token)->put("{$this->resource}/{${{modelNameCamelCase}}->id}", $payload);
+        $payload = $this->validPayload();
+        $response = $this->put("{$this->resource}/{${{modelNameCamelCase}}->id}", $payload);
 
-        // For assertion
-        $expected = [
-            'id' => ${{modelNameCamelCase}}->id
-        ];
-        $response->assertOk()->assertJson($expected);
+        $response->assertOk()->assertJson(['id' => ${{modelNameCamelCase}}->id, ...$payload]);
     }
 
     #[Test]
     public function testDelete(): void
     {
-        $token = $this->loginSystemAdminUser();
+        $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
         ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $response = $this->withToken($token)->delete("{$this->resource}/{${{modelNameCamelCase}}->id}");
+        $response = $this->delete("{$this->resource}/{${{modelNameCamelCase}}->id}");
 
-        $expected = [
-            'success' => true
-        ];
-        $response->assertOk()->assertJson($expected);
+        $response->assertOk()->assertJson(['success' => true]);
+        $this->assertSoftDeleted(${{modelNameCamelCase}});
     }
 
 }

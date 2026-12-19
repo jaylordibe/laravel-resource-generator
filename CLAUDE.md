@@ -17,11 +17,11 @@ docker exec -it laravel-resource-generator bash -c "composer validate"
 docker exec -it laravel-resource-generator bash -c "composer dump-autoload"
 ```
 
-Tests: `composer test` (PHPUnit). `tests/Unit` covers `src/Support`; `tests/Feature` runs the command through Orchestra Testbench against a throwaway app tree in the system temp directory. CI (`.github/workflows/tests.yml`) runs `composer validate --strict` and PHPUnit on PHP 8.3, 8.4 and 8.5. A defect fix comes with a test that fails without it.
+Tests: `composer test` (PHPUnit). `tests/Unit` covers `src/Support`; `tests/Feature` runs the command through Orchestra Testbench against a throwaway app tree in the system temp directory. CI is `.github/workflows/tests.yml`. A defect fix comes with a test that fails without it.
 
 ## Branching
 
-Branches track Laravel major versions: `laravel-13.x` (current, `^3.0`), `laravel-12.x` (`^2.0`) and `laravel-11.x` (`^1.0`), both frozen. `main` is the default branch and carries the current line. Changes to stubs/command usually need porting across the version branches; keep `composer.json` `illuminate/*` constraints aligned with the branch name.
+`main` carries the current line (Laravel 13, `^3.0`); `laravel-12.x` (`^2.0`) and `laravel-11.x` (`^1.0`) are frozen and take no backports. Keep `composer.json` `illuminate/*` constraints aligned with the Laravel major the branch targets.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ Branches track Laravel major versions: `laravel-13.x` (current, `^3.0`), `larave
 
 ### Generation flow (`handle()`)
 
-The command creates the model, the migration (plus the constant in `app/Constants/DatabaseTableConstant.php`) and the routes in `routes/api.php`, then each layer in `RESOURCE_LAYERS`. Every step skips what already exists, so a re-run completes whatever an earlier run left out:
+The command first checks that every host file it edits (`HOST_FILES`) exists, and writes nothing if one is missing. It then creates the model, the migration (plus the constant in `app/Constants/DatabaseTableConstant.php`), the permission cases in `app/Enums/UserPermission.php` and the routes in `routes/api.php`, then each layer in `RESOURCE_LAYERS`. Every step skips what already exists, so a re-run completes whatever an earlier run left out:
 
 | Stub | Destination |
 |---|---|
@@ -45,18 +45,19 @@ The command creates the model, the migration (plus the constant in `app/Constant
 | `UnitTest`, `FeatureTest` | `tests/Unit/`, `tests/Feature/` |
 | `Controller` / `Service` / `Repository` | `app/Http/Controllers/`, `app/Services/`, `app/Repositories/` |
 
-Every writer is idempotent: an existing file is skipped, the constant is matched by name and the route group by its prefix. Nothing is ever overwritten.
+Every writer is idempotent: an existing file is skipped, the constant and each permission case are matched by name, and the route group by its prefix. Nothing is ever overwritten.
 
 ### Token substitution (`ModelName::tokens()`)
 
-Stubs use `{{modelName}}`-style placeholders, resolved from the keyed map in `ModelName::tokens()`; add a new placeholder there. Available tokens: `modelName`, `modelNamePlural`, `modelNameCamelCase(Plural)`, `modelNameKebabCase(Plural)`, `modelNameUpperKebabCasePlural`, `modelNameSnakeCase(Plural)`, `modelNameUpperSnakeCasePlural`, `modelNameSpaceCase(Plural)`, `modelNameUpperWordSpaceCase`, `modelNameUpperFirstSpaceCase`, `modelNameId`.
+Stubs use `{{modelName}}`-style placeholders, resolved from the keyed map in `ModelName::tokens()`; add a new placeholder there. Available tokens: `modelName`, `modelNamePlural`, `modelNameCamelCase(Plural)`, `modelNameKebabCase(Plural)`, `modelNameUpperKebabCasePlural`, `modelNameSnakeCase(Plural)`, `modelNameUpperSnakeCase(Plural)`, `modelNameSpaceCase(Plural)`, `modelNameUpperWordSpaceCase`, `modelNameUpperFirstSpaceCase`, `modelNameId`.
 
 ### Host-file mutation (fragile by design)
 
-`PhpSourceEditor` edits files in the consumer project by string position rather than parsing:
+`PhpSourceEditor` edits files in the consumer project by line patterns, and the route group by PHP's tokenizer:
 
-- `addRoutes()` — inserts `use App\Http\Controllers\{Model}Controller;` after the *last* `use ` line (skipped silently when the file has none), then the route group before the **last** `});` in `routes/api.php`. It fails when the file is missing or has no `});`.
-- `addDatabaseTableConstant()` — inserts `const string X = '...';` before the last `}` in `app/Constants/DatabaseTableConstant.php`; it fails when the file is missing.
+- `addRoutes()` — inserts `use App\Http\Controllers\{Model}Controller;` after the last line-start `use …;` import (skipped when the file has none, or already has that import), then the route group at the end of the last `->group(function …)` whose middleware includes `'auth:api'`. It fails when there is no such group: routes are never placed outside the authenticated group.
+- `addPermissions()` — inserts the missing `CREATE_`/`UPDATE_`/`DELETE_{MODEL}` cases after the last backed `case NAME = '…';` in `app/Enums/UserPermission.php`; it fails when the enum has no such case.
+- `addDatabaseTableConstant()` — inserts `const string X = '...';` before the last `}` in `app/Constants/DatabaseTableConstant.php`.
 
 `tests/Unit/PhpSourceEditorTest.php` pins these positions; extend it when you change them.
 
@@ -66,10 +67,11 @@ The generated code will not compile unless the host project already provides the
 
 - Base classes: `App\Models\BaseModel`, `App\Data\BaseData`, `App\Http\Requests\BaseRequest`, `App\Http\Resources\BaseResource`.
 - Support types: `App\Http\Requests\GenericRequest` (with `getRelations()`, `getAuthUserData()`, `getMetaData()`), `App\Utils\ResponseUtil` (`resource()`, `success()`), `App\Exceptions\BadRequestException`, `App\Constants\DatabaseTableConstant` (including a `USERS` constant).
+- Authorization: `App\Enums\UserPermission` (a backed enum with at least one case), whose cases the starter defines as Gates and `PermissionsSeeder` syncs; the generated controller calls `Gate::authorize()` on create, update and delete.
 - Config key `custom.numeric_regex`, used as the route `where()` constraint on `{modelId}` params.
 - Layering: Controller → Service (throws `BadRequestException` on empty results) → Repository (all Eloquent access, filters applied via `applyFilters()` reading `$filterData->meta->{relations,columns,sortField,sortDirection,perPage}`).
 - Migrations use a fixed audit shape: `id`, `created_at`/`updated_at`/`deleted_at`, and `created_by`/`updated_by`/`deleted_by` FKs to `DatabaseTableConstant::USERS`.
-- Feature tests assume `Tests\TestCase::loginSystemAdminUser()` returning a bearer token, and REST routes at `/api/{kebab-plural}`.
+- Feature tests assume `Tests\TestCase::actingAsSystemAdmin()`, `App\Models\User` with a factory, Laravel Passport, and REST routes at `/api/{kebab-plural}`.
 
 ### Adding a new generated artifact
 

@@ -66,6 +66,7 @@ final class ModelName
             '{{modelNameUpperKebabCasePlural}}' => Str::upper($modelNameKebabCasePlural),
             '{{modelNameSnakeCase}}' => $modelNameSnakeCase,
             '{{modelNameSnakeCasePlural}}' => $modelNameSnakeCasePlural,
+            '{{modelNameUpperSnakeCase}}' => Str::upper($modelNameSnakeCase),
             '{{modelNameUpperSnakeCasePlural}}' => Str::upper($modelNameSnakeCasePlural),
             '{{modelNameSpaceCase}}' => $modelNameSpaceCase,
             '{{modelNameSpaceCasePlural}}' => Str::replace('_', ' ', $modelNameSnakeCasePlural),
@@ -97,6 +98,25 @@ final class ModelName
     public static function tableConstantName(string $modelName): string
     {
         return Str::upper(Str::snake(Str::plural($modelName)));
+    }
+
+    /**
+     * The UserPermission case names gating a model's writes, keyed by their values.
+     *
+     * @param string $modelName
+     *
+     * @return array<string, string> case name => value, e.g. CREATE_APP_VERSION => create_app_version
+     */
+    public static function permissions(string $modelName): array
+    {
+        $permissions = [];
+
+        foreach (['create', 'update', 'delete'] as $action) {
+            $value = $action . '_' . Str::snake($modelName);
+            $permissions[Str::upper($value)] = $value;
+        }
+
+        return $permissions;
     }
 
     /**

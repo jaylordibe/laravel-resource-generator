@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserPermission;
 use App\Exceptions\BadRequestException;
 use App\Http\Requests\GenericRequest;
 use App\Http\Requests\{{modelName}}Request;
@@ -11,6 +12,7 @@ use App\Utils\ResponseUtil;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
 
 class {{modelName}}Controller extends Controller
 {
@@ -31,6 +33,8 @@ class {{modelName}}Controller extends Controller
      */
     public function create({{modelName}}Request $request): JsonResponse|JsonResource
     {
+        Gate::authorize(UserPermission::CREATE_{{modelNameUpperSnakeCase}});
+
         ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Service->create($request->toData());
 
         return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCase}});
@@ -47,21 +51,6 @@ class {{modelName}}Controller extends Controller
     {
         ${{modelNameCamelCase}}FilterData = {{modelName}}Request::createFrom($request)->toFilterData();
         ${{modelNameCamelCasePlural}} = $this->{{modelNameCamelCase}}Service->getPaginated(${{modelNameCamelCase}}FilterData);
-
-        return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCasePlural}});
-    }
-
-    /**
-     * Get all {{modelNameSpaceCasePlural}}.
-     *
-     * @param GenericRequest $request
-     *
-     * @return JsonResponse|JsonResource
-     */
-    public function getAll(GenericRequest $request): JsonResponse|JsonResource
-    {
-        ${{modelNameCamelCase}}FilterData = {{modelName}}Request::createFrom($request)->toFilterData();
-        ${{modelNameCamelCasePlural}} = $this->{{modelNameCamelCase}}Service->getAll(${{modelNameCamelCase}}FilterData);
 
         return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCasePlural}});
     }
@@ -93,6 +82,8 @@ class {{modelName}}Controller extends Controller
      */
     public function update({{modelName}}Request $request, int ${{modelNameId}}): JsonResponse|JsonResource
     {
+        Gate::authorize(UserPermission::UPDATE_{{modelNameUpperSnakeCase}});
+
         ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Service->update($request->toData());
 
         return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCase}});
@@ -109,6 +100,8 @@ class {{modelName}}Controller extends Controller
      */
     public function delete(GenericRequest $request, int ${{modelNameId}}): JsonResponse
     {
+        Gate::authorize(UserPermission::DELETE_{{modelNameUpperSnakeCase}});
+
         $this->{{modelNameCamelCase}}Service->delete(${{modelNameId}});
 
         return ResponseUtil::success('{{modelNameUpperFirstSpaceCase}} deleted successfully.');
