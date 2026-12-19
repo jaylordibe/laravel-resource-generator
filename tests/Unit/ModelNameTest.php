@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JayLordIbe\LaravelResourceGenerator\Tests\Unit;
 
 use JayLordIbe\LaravelResourceGenerator\Support\ModelName;
@@ -9,31 +11,27 @@ use PHPUnit\Framework\TestCase;
 
 class ModelNameTest extends TestCase
 {
-
     #[Test]
-    public function testResolveKeepsAStudlyCaseName(): void
+    public function test_resolve_keeps_a_studly_case_name(): void
     {
         $this->assertSame('AppVersion', ModelName::resolve('AppVersion'));
     }
 
     #[Test]
-    public function testResolveNormalisesLowercaseInputToStudlyCase(): void
+    public function test_resolve_normalises_lowercase_input_to_studly_case(): void
     {
         $this->assertSame('Appversion', ModelName::resolve('appversion'));
     }
 
     #[Test]
-    public function testResolveTrimsSurroundingWhitespace(): void
+    public function test_resolve_trims_surrounding_whitespace(): void
     {
         $this->assertSame('AppVersion', ModelName::resolve('  AppVersion  '));
     }
 
-    /**
-     * @param string $modelName
-     */
     #[Test]
     #[DataProvider('unusableModelNameProvider')]
-    public function testResolveRejectsNamesThatCannotBeAClassOrPath(string $modelName): void
+    public function test_resolve_rejects_names_that_cannot_be_a_class_or_path(string $modelName): void
     {
         $this->assertNull(ModelName::resolve($modelName));
     }
@@ -56,12 +54,12 @@ class ModelNameTest extends TestCase
             'space' => ['App Version'],
             'dot' => ['AppVersion.php'],
             'backslash' => ['App\\Version'],
-            'null byte' => ["AppVersion\0"]
+            'null byte' => ["AppVersion\0"],
         ];
     }
 
     #[Test]
-    public function testTokensCoverEveryCasingVariantForACompoundName(): void
+    public function test_tokens_cover_every_casing_variant_for_a_compound_name(): void
     {
         $tokens = ModelName::tokens('AppVersion');
 
@@ -84,7 +82,7 @@ class ModelNameTest extends TestCase
     }
 
     #[Test]
-    public function testTokenKeysAreUniqueSoNoSubstitutionIsShadowed(): void
+    public function test_token_keys_are_unique_so_no_substitution_is_shadowed(): void
     {
         $tokens = ModelName::tokens('AppVersion');
 
@@ -93,7 +91,7 @@ class ModelNameTest extends TestCase
     }
 
     #[Test]
-    public function testTokensHandleAnIrregularPlural(): void
+    public function test_tokens_handle_an_irregular_plural(): void
     {
         $tokens = ModelName::tokens('Person');
 
@@ -102,24 +100,24 @@ class ModelNameTest extends TestCase
     }
 
     #[Test]
-    public function testTableNameIsSnakeCasePlural(): void
+    public function test_table_name_is_snake_case_plural(): void
     {
         $this->assertSame('app_versions', ModelName::tableName('AppVersion'));
     }
 
     #[Test]
-    public function testTableConstantNameIsUpperSnakeCasePlural(): void
+    public function test_table_constant_name_is_upper_snake_case_plural(): void
     {
         $this->assertSame('APP_VERSIONS', ModelName::tableConstantName('AppVersion'));
     }
 
     #[Test]
-    public function testRoutePrefixIsKebabCasePlural(): void
+    public function test_route_prefix_is_kebab_case_plural(): void
     {
         $this->assertSame('app-versions', ModelName::routePrefix('AppVersion'));
     }
 
-    public function testPermissionsGateCreateUpdateAndDelete(): void
+    public function test_permissions_gate_create_update_and_delete(): void
     {
         $this->assertSame([
             'CREATE_APP_VERSION' => 'create_app_version',
@@ -127,5 +125,4 @@ class ModelNameTest extends TestCase
             'DELETE_APP_VERSION' => 'delete_app_version',
         ], ModelName::permissions('AppVersion'));
     }
-
 }

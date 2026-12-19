@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JayLordIbe\LaravelResourceGenerator\Commands;
 
 use Illuminate\Console\Command;
@@ -9,7 +11,6 @@ use JayLordIbe\LaravelResourceGenerator\Support\PhpSourceEditor;
 
 class LaravelResourceGeneratorCommand extends Command
 {
-
     /**
      * The name and signature of the console command.
      *
@@ -41,7 +42,7 @@ class LaravelResourceGeneratorCommand extends Command
         'FeatureTest' => 'tests/Feature/{{modelName}}FeatureTest.php',
         'Controller' => 'app/Http/Controllers/{{modelName}}Controller.php',
         'Service' => 'app/Services/{{modelName}}Service.php',
-        'Repository' => 'app/Repositories/{{modelName}}Repository.php'
+        'Repository' => 'app/Repositories/{{modelName}}Repository.php',
     ];
 
     /**
@@ -53,20 +54,16 @@ class LaravelResourceGeneratorCommand extends Command
     private const array HOST_FILES = [
         'app/Constants/DatabaseTableConstant.php',
         'app/Enums/UserPermission.php',
-        'routes/api.php'
+        'routes/api.php',
     ];
 
     /**
      * Whether this run added permission cases, which then need seeding.
-     *
-     * @var bool
      */
     private bool $addedPermissions = false;
 
     /**
      * Execute the console command.
-     *
-     * @return int
      */
     public function handle(): int
     {
@@ -80,20 +77,20 @@ class LaravelResourceGeneratorCommand extends Command
             return self::FAILURE;
         }
 
-        $missingHostFiles = array_filter(self::HOST_FILES, fn (string $file): bool => !File::exists(base_path($file)));
+        $missingHostFiles = array_filter(self::HOST_FILES, fn (string $file): bool => ! File::exists(base_path($file)));
 
         if ($missingHostFiles !== []) {
-            $this->error('This command edits files a laravel-api-starter app provides, and these are missing: ' . implode(', ', $missingHostFiles) . '. Nothing was generated.');
+            $this->error('This command edits files a laravel-api-starter app provides, and these are missing: '.implode(', ', $missingHostFiles).'. Nothing was generated.');
 
             return self::FAILURE;
         }
 
-        $this->info(PHP_EOL . "Generating resources for {$modelName} model..." . PHP_EOL);
+        $this->info(PHP_EOL."Generating resources for {$modelName} model...".PHP_EOL);
 
         // Every step skips what already exists (a file, a create-table migration for the
         // table, the constant, the permission cases, the route group), so a re-run
         // completes whatever an earlier run left out and duplicates nothing.
-        if (!($this->createModelFile($modelName)
+        if (! ($this->createModelFile($modelName)
             && $this->createMigrationFile($modelName)
             && $this->addPermissions($modelName)
             && $this->addRoutes($modelName))) {
@@ -101,18 +98,18 @@ class LaravelResourceGeneratorCommand extends Command
         }
 
         foreach (self::RESOURCE_LAYERS as $stubName => $relativePath) {
-            if (!$this->createFileFromStub($modelName, $stubName, $relativePath)) {
+            if (! $this->createFileFromStub($modelName, $stubName, $relativePath)) {
                 return self::FAILURE;
             }
         }
 
-        $this->info(PHP_EOL . "Done generating resources for {$modelName} model" . PHP_EOL);
+        $this->info(PHP_EOL."Done generating resources for {$modelName} model".PHP_EOL);
 
         if ($this->addedPermissions) {
             $this->warn('Creating, updating and deleting are gated by the new UserPermission cases, and');
             $this->warn('answer 403 for everyone until they are seeded: run');
             $this->warn('`php artisan db:seed --class=PermissionsSeeder`. Grant them to other roles in');
-            $this->warn('UserPermission::fromUserRole() if needed.' . PHP_EOL);
+            $this->warn('UserPermission::fromUserRole() if needed.'.PHP_EOL);
         }
 
         return self::SUCCESS;
@@ -120,10 +117,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Create the model file.
-     *
-     * @param string $modelName
-     *
-     * @return bool
      */
     private function createModelFile(string $modelName): bool
     {
@@ -132,10 +125,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Create the migration file and register its table name constant.
-     *
-     * @param string $modelName
-     *
-     * @return bool
      */
     private function createMigrationFile(string $modelName): bool
     {
@@ -150,9 +139,9 @@ class LaravelResourceGeneratorCommand extends Command
             return $this->addDatabaseTableConstant($modelName);
         }
 
-        $migrationFileName = date('Y_m_d_His') . "_create_{$tableName}_table.php";
+        $migrationFileName = date('Y_m_d_His')."_create_{$tableName}_table.php";
 
-        if (!$this->createFileFromStub($modelName, 'Migration', "database/migrations/{$migrationFileName}")) {
+        if (! $this->createFileFromStub($modelName, 'Migration', "database/migrations/{$migrationFileName}")) {
             return false;
         }
 
@@ -161,22 +150,14 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Determine whether a create-table migration already exists for a table.
-     *
-     * @param string $tableName
-     *
-     * @return bool
      */
     private function migrationExistsForTable(string $tableName): bool
     {
-        return !empty(File::glob(base_path("database/migrations/*_create_{$tableName}_table.php")));
+        return ! empty(File::glob(base_path("database/migrations/*_create_{$tableName}_table.php")));
     }
 
     /**
      * Register the table name on App\Constants\DatabaseTableConstant.
-     *
-     * @param string $modelName
-     *
-     * @return bool
      */
     private function addDatabaseTableConstant(string $modelName): bool
     {
@@ -195,7 +176,7 @@ class LaravelResourceGeneratorCommand extends Command
             return true;
         }
 
-        $constant = "    const string {$constantName} = '" . ModelName::tableName($modelName) . "';";
+        $constant = "    const string {$constantName} = '".ModelName::tableName($modelName)."';";
         $updatedFileContents = PhpSourceEditor::insertBeforeClosingBrace($fileContents, $constant);
 
         if ($updatedFileContents === null) {
@@ -209,10 +190,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Add the permission cases that gate the resource's writes to UserPermission.
-     *
-     * @param string $modelName
-     *
-     * @return bool
      */
     private function addPermissions(string $modelName): bool
     {
@@ -226,7 +203,7 @@ class LaravelResourceGeneratorCommand extends Command
         $missing = '';
 
         foreach (ModelName::permissions($modelName) as $caseName => $value) {
-            if (preg_match('/^[ \\t]*case\\s+' . $caseName . '\\b/m', $fileContents) === 1) {
+            if (preg_match('/^[ \\t]*case\\s+'.$caseName.'\\b/m', $fileContents) === 1) {
                 $this->line("UserPermission::{$caseName} already exists. Skipping...");
 
                 continue;
@@ -254,10 +231,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Register the resource routes on routes/api.php.
-     *
-     * @param string $modelName
-     *
-     * @return bool
      */
     private function addRoutes(string $modelName): bool
     {
@@ -280,8 +253,8 @@ class LaravelResourceGeneratorCommand extends Command
         $useStatement = "use App\\Http\\Controllers\\{$controllerClass};\n";
 
         // Matched per line, so an existing import is found in a CRLF file too.
-        if (preg_match('/^' . preg_quote(rtrim($useStatement), '/') . '[ \t]*\R/m', $fileContents) !== 1) {
-            $fileContents = PhpSourceEditor::insertAfterLastUseStatement($fileContents, $useStatement);
+        if (preg_match('/^'.preg_quote(rtrim($useStatement), '/').'[ \t]*\R/m', $fileContents) !== 1) {
+            $fileContents = PhpSourceEditor::insertUseStatementInOrder($fileContents, $useStatement);
         }
 
         $routes = $this->buildRoutes($modelName, $controllerClass, $routePrefix);
@@ -298,16 +271,10 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Build the route block for a resource.
-     *
-     * @param string $modelName
-     * @param string $controllerClass
-     * @param string $routePrefix
-     *
-     * @return string
      */
     private function buildRoutes(string $modelName, string $controllerClass, string $routePrefix): string
     {
-        $modelIdName = lcfirst($modelName) . 'Id';
+        $modelIdName = lcfirst($modelName).'Id';
         $controllerClassName = "{$controllerClass}::class";
 
         return <<<ROUTES
@@ -316,9 +283,9 @@ class LaravelResourceGeneratorCommand extends Command
             Route::prefix('{$routePrefix}')->group(function () {
                 Route::post('/', [{$controllerClassName}, 'create']);
                 Route::get('/', [{$controllerClassName}, 'getPaginated']);
-                Route::get('/{{$modelIdName}}', [{$controllerClassName}, 'getById'])->where('{$modelIdName}', config('custom.numeric_regex'));
-                Route::put('/{{$modelIdName}}', [{$controllerClassName}, 'update'])->where('{$modelIdName}', config('custom.numeric_regex'));
-                Route::delete('/{{$modelIdName}}', [{$controllerClassName}, 'delete'])->where('{$modelIdName}', config('custom.numeric_regex'));
+                Route::get('/{{$modelIdName}}', [{$controllerClassName}, 'getById'])->whereNumber('{$modelIdName}');
+                Route::put('/{{$modelIdName}}', [{$controllerClassName}, 'update'])->whereNumber('{$modelIdName}');
+                Route::delete('/{{$modelIdName}}', [{$controllerClassName}, 'delete'])->whereNumber('{$modelIdName}');
             });
 
         ROUTES;
@@ -326,12 +293,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Render a stub and write it to its destination.
-     *
-     * @param string $modelName
-     * @param string $stubName
-     * @param string $relativePath
-     *
-     * @return bool
      */
     private function createFileFromStub(string $modelName, string $stubName, string $relativePath): bool
     {
@@ -343,7 +304,7 @@ class LaravelResourceGeneratorCommand extends Command
             return true;
         }
 
-        $stub = $this->readFile(__DIR__ . "/../Stubs/{$stubName}.stub");
+        $stub = $this->readFile(__DIR__."/../Stubs/{$stubName}.stub");
 
         if ($stub === null) {
             return false;
@@ -359,14 +320,10 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Read a file, reporting a usable error when it is missing or unreadable.
-     *
-     * @param string $path
-     *
-     * @return string|null
      */
     private function readFile(string $path): ?string
     {
-        if (!File::exists($path)) {
+        if (! File::exists($path)) {
             $this->error("{$path} was not found.");
 
             return null;
@@ -385,12 +342,6 @@ class LaravelResourceGeneratorCommand extends Command
 
     /**
      * Write a file, reporting success only when the write actually happened.
-     *
-     * @param string $path
-     * @param string $contents
-     * @param string $action
-     *
-     * @return bool
      */
     private function writeFile(string $path, string $contents, string $action): bool
     {
@@ -400,9 +351,8 @@ class LaravelResourceGeneratorCommand extends Command
             return false;
         }
 
-        $this->info("{$path} successfully {$action}" . PHP_EOL);
+        $this->info("{$path} successfully {$action}".PHP_EOL);
 
         return true;
     }
-
 }

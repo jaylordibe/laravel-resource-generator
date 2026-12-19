@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JayLordIbe\LaravelResourceGenerator\Support;
 
 use Illuminate\Support\Str;
@@ -10,7 +12,6 @@ use Illuminate\Support\Str;
  */
 final class ModelName
 {
-
     /**
      * A valid model name: starts with a letter, then letters and digits only.
      *
@@ -22,7 +23,6 @@ final class ModelName
     /**
      * Normalise and validate a raw model name.
      *
-     * @param string $modelName
      *
      * @return string|null The StudlyCase name, or null when it is unusable.
      */
@@ -43,7 +43,6 @@ final class ModelName
     /**
      * Build the stub token map for a model name.
      *
-     * @param string $modelName
      *
      * @return array<string, string>
      */
@@ -72,16 +71,12 @@ final class ModelName
             '{{modelNameSpaceCasePlural}}' => Str::replace('_', ' ', $modelNameSnakeCasePlural),
             '{{modelNameUpperWordSpaceCase}}' => ucwords($modelNameSpaceCase),
             '{{modelNameUpperFirstSpaceCase}}' => ucfirst($modelNameSpaceCase),
-            '{{modelNameId}}' => "{$modelNameCamelCase}Id"
+            '{{modelNameId}}' => "{$modelNameCamelCase}Id",
         ];
     }
 
     /**
      * The database table name for a model.
-     *
-     * @param string $modelName
-     *
-     * @return string
      */
     public static function tableName(string $modelName): string
     {
@@ -90,10 +85,6 @@ final class ModelName
 
     /**
      * The DatabaseTableConstant name for a model.
-     *
-     * @param string $modelName
-     *
-     * @return string
      */
     public static function tableConstantName(string $modelName): string
     {
@@ -103,7 +94,6 @@ final class ModelName
     /**
      * The UserPermission case names gating a model's writes, keyed by their values.
      *
-     * @param string $modelName
      *
      * @return array<string, string> case name => value, e.g. CREATE_APP_VERSION => create_app_version
      */
@@ -112,7 +102,7 @@ final class ModelName
         $permissions = [];
 
         foreach (['create', 'update', 'delete'] as $action) {
-            $value = $action . '_' . Str::snake($modelName);
+            $value = $action.'_'.Str::snake($modelName);
             $permissions[Str::upper($value)] = $value;
         }
 
@@ -121,14 +111,9 @@ final class ModelName
 
     /**
      * The kebab-case URL segment for a model's routes.
-     *
-     * @param string $modelName
-     *
-     * @return string
      */
     public static function routePrefix(string $modelName): string
     {
         return Str::lower(Str::kebab(Str::plural($modelName)));
     }
-
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JayLordIbe\LaravelResourceGenerator\Tests\Feature;
 
 use Illuminate\Support\Facades\File;
@@ -8,7 +10,6 @@ use Orchestra\Testbench\TestCase;
 
 class GenerateResourceCommandTest extends TestCase
 {
-
     private string $basePath;
 
     protected function getPackageProviders($app): array
@@ -21,7 +22,7 @@ class GenerateResourceCommandTest extends TestCase
         parent::setUp();
 
         // Generate into a throwaway application tree, never into Testbench's own skeleton.
-        $this->basePath = sys_get_temp_dir() . '/lrg-' . bin2hex(random_bytes(6));
+        $this->basePath = sys_get_temp_dir().'/lrg-'.bin2hex(random_bytes(6));
         File::ensureDirectoryExists("{$this->basePath}/app/Constants");
         File::put(
             "{$this->basePath}/app/Constants/DatabaseTableConstant.php",
@@ -63,11 +64,11 @@ class GenerateResourceCommandTest extends TestCase
 
     private function assertValidPhp(string $path): void
     {
-        exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($path) . ' 2>&1', $output, $exitCode);
+        exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($path).' 2>&1', $output, $exitCode);
         $this->assertSame(0, $exitCode, implode("\n", $output));
     }
 
-    public function testARunGeneratesEveryLayerTheConstantAndTheRoutes(): void
+    public function test_a_run_generates_every_layer_the_constant_and_the_routes(): void
     {
         $this->writeRoutes();
 
@@ -82,7 +83,7 @@ class GenerateResourceCommandTest extends TestCase
         );
         $routes = File::get("{$this->basePath}/routes/api.php");
         $this->assertStringContainsString("Route::prefix('app-versions')", $routes);
-        $this->assertStringContainsString("use Illuminate\\Support\\Facades\\Route;\nuse App\\Http\\Controllers\\AppVersionController;\n", $routes);
+        $this->assertStringContainsString("<?php\n\nuse App\\Http\\Controllers\\AppVersionController;\nuse Illuminate\\Support\\Facades\\Route;\n", $routes);
         $this->assertStringNotContainsString("'/all'", $routes);
         $this->assertValidPhp("{$this->basePath}/routes/api.php");
 
@@ -92,7 +93,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertLessThan($authenticatedGroupEnd, strpos($routes, "Route::prefix('app-versions')"));
     }
 
-    public function testRoutesAreNeverAddedOutsideAnAuthenticatedGroup(): void
+    public function test_routes_are_never_added_outside_an_authenticated_group(): void
     {
         $this->writeRoutes("<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\n// auth:api is not applied here\nRoute::middleware(['throttle:public'])->group(function () {\n});\n");
 
@@ -103,7 +104,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertStringNotContainsString('app-versions', File::get("{$this->basePath}/routes/api.php"));
     }
 
-    public function testAHostMissingAFileItEditsGetsNothingGenerated(): void
+    public function test_a_host_missing_a_file_it_edits_gets_nothing_generated(): void
     {
         $this->writeRoutes();
         File::delete("{$this->basePath}/app/Enums/UserPermission.php");
@@ -115,7 +116,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertDirectoryDoesNotExist("{$this->basePath}/app/Models");
     }
 
-    public function testAnExistingImportInACrlfRoutesFileIsNotAddedTwice(): void
+    public function test_an_existing_import_in_a_crlf_routes_file_is_not_added_twice(): void
     {
         $this->writeRoutes("<?php\r\n\r\nuse App\\Http\\Controllers\\AppVersionController;\r\nuse Illuminate\\Support\\Facades\\Route;\r\n\r\nRoute::middleware('auth:api')->group(function () {\r\n});\r\n");
 
@@ -125,7 +126,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertValidPhp("{$this->basePath}/routes/api.php");
     }
 
-    public function testOnlyTheMissingPermissionCasesAreAdded(): void
+    public function test_only_the_missing_permission_cases_are_added(): void
     {
         $this->writeRoutes();
         $this->writePermissions("    case CREATE_APP_VERSION = 'create_app_version';\n");
@@ -139,7 +140,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertValidPhp("{$this->basePath}/app/Enums/UserPermission.php");
     }
 
-    public function testAPermissionEnumWithoutACaseFailsWithInstructions(): void
+    public function test_a_permission_enum_without_a_case_fails_with_instructions(): void
     {
         $this->writeRoutes();
         $this->writePermissions('');
@@ -149,7 +150,7 @@ class GenerateResourceCommandTest extends TestCase
             ->assertExitCode(1);
     }
 
-    public function testTheSeedingReminderAppearsOnlyWhenPermissionsWereAdded(): void
+    public function test_the_seeding_reminder_appears_only_when_permissions_were_added(): void
     {
         $this->writeRoutes();
 
@@ -161,7 +162,7 @@ class GenerateResourceCommandTest extends TestCase
             ->assertExitCode(0);
     }
 
-    public function testEachGeneratedWriteChecksItsPermissionBeforeWriting(): void
+    public function test_each_generated_write_checks_its_permission_before_writing(): void
     {
         $this->writeRoutes();
 
@@ -177,7 +178,7 @@ class GenerateResourceCommandTest extends TestCase
         }
     }
 
-    public function testWritesAreGatedByNewPermissionCases(): void
+    public function test_writes_are_gated_by_new_permission_cases(): void
     {
         $this->writeRoutes();
 
@@ -186,9 +187,9 @@ class GenerateResourceCommandTest extends TestCase
         $permissions = File::get("{$this->basePath}/app/Enums/UserPermission.php");
         $this->assertStringContainsString(
             "    case READ_ACTIVITY_LOG = 'read_activity_log';\n"
-            . "    case CREATE_APP_VERSION = 'create_app_version';\n"
-            . "    case UPDATE_APP_VERSION = 'update_app_version';\n"
-            . "    case DELETE_APP_VERSION = 'delete_app_version';\n",
+            ."    case CREATE_APP_VERSION = 'create_app_version';\n"
+            ."    case UPDATE_APP_VERSION = 'update_app_version';\n"
+            ."    case DELETE_APP_VERSION = 'delete_app_version';\n",
             $permissions
         );
         $this->assertValidPhp("{$this->basePath}/app/Enums/UserPermission.php");
@@ -199,7 +200,35 @@ class GenerateResourceCommandTest extends TestCase
         }
     }
 
-    public function testEveryGeneratedFileIsValidPhp(): void
+    public function test_generated_code_follows_the_starters_strict_types_conventions(): void
+    {
+        $this->writeRoutes();
+
+        $this->artisan('app:generate-resource', ['model' => 'AppVersion'])->assertExitCode(0);
+
+        // The starter declares strict types in every file, so a route id (a string) may no
+        // longer be passed where the Data expects an int: it is constrained to digits by
+        // whereNumber() and cast by BaseRequest::routeId().
+        $routes = File::get("{$this->basePath}/routes/api.php");
+        $this->assertStringContainsString("->whereNumber('appVersionId')", $routes);
+        $this->assertStringNotContainsString('numeric_regex', $routes);
+        $this->assertStringContainsString(
+            "id: \$this->routeId('appVersionId'),",
+            File::get("{$this->basePath}/app/Http/Requests/AppVersionRequest.php")
+        );
+
+        $generatedFiles = array_filter(
+            File::allFiles($this->basePath),
+            fn (\SplFileInfo $file): bool => ! in_array($file->getFilename(), ['api.php', 'DatabaseTableConstant.php', 'UserPermission.php'], true)
+        );
+        $this->assertNotEmpty($generatedFiles);
+
+        foreach ($generatedFiles as $file) {
+            $this->assertStringStartsWith("<?php\n\ndeclare(strict_types=1);\n", File::get($file->getPathname()), $file->getFilename());
+        }
+    }
+
+    public function test_every_generated_file_is_valid_php(): void
     {
         $this->writeRoutes();
 
@@ -210,7 +239,7 @@ class GenerateResourceCommandTest extends TestCase
         }
     }
 
-    public function testASecondRunDuplicatesNothing(): void
+    public function test_a_second_run_duplicates_nothing(): void
     {
         $this->writeRoutes();
 
@@ -223,7 +252,7 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertSame(1, substr_count(File::get("{$this->basePath}/app/Enums/UserPermission.php"), 'CREATE_APP_VERSION'));
     }
 
-    public function testARunAfterAFailedOneAddsTheStepsItMissed(): void
+    public function test_a_run_after_a_failed_one_adds_the_steps_it_missed(): void
     {
         // routes/api.php has no authenticated group: the run fails after the model and migration are written.
         $this->writeRoutes("<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n");
@@ -237,5 +266,4 @@ class GenerateResourceCommandTest extends TestCase
         $this->assertStringContainsString("Route::prefix('app-versions')", File::get("{$this->basePath}/routes/api.php"));
         $this->assertCount(1, File::glob("{$this->basePath}/database/migrations/*_create_app_versions_table.php"));
     }
-
 }

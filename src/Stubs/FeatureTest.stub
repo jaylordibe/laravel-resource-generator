@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use App\Models\{{modelName}};
 use App\Models\User;
+use App\Models\{{modelName}};
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class {{modelName}}FeatureTest extends TestCase
 {
-
     private string $resource = '/api/{{modelNameKebabCasePlural}}';
 
     /**
@@ -26,7 +27,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testCreate(): void
+    public function test_create(): void
     {
         $this->actingAsSystemAdmin();
         $payload = $this->validPayload();
@@ -36,7 +37,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testWritesNeedTheirPermission(): void
+    public function test_writes_need_their_permission(): void
     {
         Passport::actingAs(User::factory()->create());
         /** @var {{modelName}} ${{modelNameCamelCase}} */
@@ -54,7 +55,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testGetPaginated(): void
+    public function test_get_paginated(): void
     {
         $this->actingAsSystemAdmin();
         {{modelName}}::factory()->count(15)->create();
@@ -65,7 +66,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testGetById(): void
+    public function test_get_by_id(): void
     {
         $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
@@ -76,7 +77,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testUpdate(): void
+    public function test_update(): void
     {
         $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
@@ -88,7 +89,7 @@ class {{modelName}}FeatureTest extends TestCase
     }
 
     #[Test]
-    public function testDelete(): void
+    public function test_delete(): void
     {
         $this->actingAsSystemAdmin();
         /** @var {{modelName}} ${{modelNameCamelCase}} */
@@ -98,5 +99,4 @@ class {{modelName}}FeatureTest extends TestCase
         $response->assertOk()->assertJson(['success' => true]);
         $this->assertSoftDeleted(${{modelNameCamelCase}});
     }
-
 }

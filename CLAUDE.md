@@ -17,7 +17,7 @@ docker exec -it laravel-resource-generator bash -c "composer validate"
 docker exec -it laravel-resource-generator bash -c "composer dump-autoload"
 ```
 
-Tests: `composer test` (PHPUnit). `tests/Unit` covers `src/Support`; `tests/Feature` runs the command through Orchestra Testbench against a throwaway app tree in the system temp directory. CI is `.github/workflows/tests.yml`. A defect fix comes with a test that fails without it.
+Tests: `composer test` (PHPUnit). Format: `composer format` (Pint, `pint.json`: laravel preset + `declare_strict_types`; `src/Stubs` excluded, they are not PHP). Lint: `composer lint` (`pint --test` + Larastan level 5, no baseline). CI runs both. `tests/Unit` covers `src/Support`; `tests/Feature` runs the command through Orchestra Testbench against a throwaway app tree in the system temp directory. CI is `.github/workflows/tests.yml`. A defect fix comes with a test that fails without it.
 
 ## Branching
 
@@ -68,7 +68,8 @@ The generated code will not compile unless the host project already provides the
 - Base classes: `App\Models\BaseModel`, `App\Data\BaseData`, `App\Http\Requests\BaseRequest`, `App\Http\Resources\BaseResource`.
 - Support types: `App\Http\Requests\GenericRequest` (with `getRelations()`, `getAuthUserData()`, `getMetaData()`), `App\Utils\ResponseUtil` (`resource()`, `success()`), `App\Exceptions\BadRequestException`, `App\Constants\DatabaseTableConstant` (including a `USERS` constant).
 - Authorization: `App\Enums\UserPermission` (a backed enum with at least one case), whose cases the starter defines as Gates and `PermissionsSeeder` syncs; the generated controller calls `Gate::authorize()` on create, update and delete.
-- Config key `custom.numeric_regex`, used as the route `where()` constraint on `{modelId}` params.
+- `BaseRequest::routeId()` reads `{modelId}` as an int; the routes constrain it with `whereNumber()`.
+- Stubs are formatted with the starter's `pint.json` (laravel preset + `declare_strict_types`), so generated code passes `pint --test` as written. Re-run that after editing a stub.
 - Layering: Controller → Service (throws `BadRequestException` on empty results) → Repository (all Eloquent access, filters applied via `applyFilters()` reading `$filterData->meta->{relations,columns,sortField,sortDirection,perPage}`).
 - Migrations use a fixed audit shape: `id`, `created_at`/`updated_at`/`deleted_at`, and `created_by`/`updated_by`/`deleted_by` FKs to `DatabaseTableConstant::USERS`.
 - Feature tests assume `Tests\TestCase::actingAsSystemAdmin()`, `App\Models\User` with a factory, Laravel Passport, and REST routes at `/api/{kebab-plural}`.

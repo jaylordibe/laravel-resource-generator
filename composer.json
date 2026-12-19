@@ -20,6 +20,8 @@
         "illuminate/console": "^13.0"
     },
     "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.33",
         "orchestra/testbench": "^11.0",
         "phpunit/phpunit": "^12.0"
     },
@@ -34,7 +36,12 @@
         }
     },
     "scripts": {
-        "test": "phpunit"
+        "test": "phpunit",
+        "format": "pint",
+        "lint": [
+            "pint --test",
+            "phpstan analyse"
+        ]
     },
     "extra": {
         "laravel": {

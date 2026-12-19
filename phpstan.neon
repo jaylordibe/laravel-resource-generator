@@ -1,0 +1,9 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    # Same bar as laravel-api-starter: level 5, no baseline.
+    level: 5
+    paths:
+        - src
+        - tests
