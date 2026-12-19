@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Data\{{modelName}}Data;
@@ -10,18 +12,12 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Repository
 {
-
     /**
      * Save {{modelNameSpaceCase}}.
-     *
-     * @param {{modelName}}Data ${{modelNameCamelCase}}Data
-     * @param {{modelName}}|null ${{modelNameCamelCase}}
-     *
-     * @return {{modelName}}|null
      */
     public function save({{modelName}}Data ${{modelNameCamelCase}}Data, ?{{modelName}} ${{modelNameCamelCase}} = null): ?{{modelName}}
     {
-        ${{modelNameCamelCase}} ??= new {{modelName}}();
+        ${{modelNameCamelCase}} ??= new {{modelName}};
         ${{modelNameCamelCase}}->save();
 
         return ${{modelNameCamelCase}}->refresh();
@@ -29,12 +25,6 @@ class {{modelName}}Repository
 
     /**
      * Find {{modelNameSpaceCase}} by id.
-     *
-     * @param int $id
-     * @param array $relations
-     * @param array $columns
-     *
-     * @return {{modelName}}|null
      */
     public function findById(int $id, array $relations = [], array $columns = ['*']): ?{{modelName}}
     {
@@ -43,10 +33,6 @@ class {{modelName}}Repository
 
     /**
      * Checks if the {{modelNameSpaceCase}} exists.
-     *
-     * @param int $id
-     *
-     * @return bool
      */
     public function exists(int $id): bool
     {
@@ -56,22 +42,20 @@ class {{modelName}}Repository
     /**
      * Apply filters to {{modelNameSpaceCase}} query.
      *
-     * @param Builder ${{modelNameCamelCase}}Builder
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
-     *
-     * @return Builder
+     * @param  Builder<{{modelName}}>  ${{modelNameCamelCase}}Builder
+     * @return Builder<{{modelName}}>
      */
     public function applyFilters(Builder ${{modelNameCamelCase}}Builder, {{modelName}}FilterData ${{modelNameCamelCase}}FilterData): Builder
     {
-        if (!empty(${{modelNameCamelCase}}FilterData->meta->relations)) {
+        if (! empty(${{modelNameCamelCase}}FilterData->meta->relations)) {
             ${{modelNameCamelCase}}Builder->with(${{modelNameCamelCase}}FilterData->meta->relations);
         }
 
-        if (!empty(${{modelNameCamelCase}}FilterData->meta->columns)) {
+        if (! empty(${{modelNameCamelCase}}FilterData->meta->columns)) {
             ${{modelNameCamelCase}}Builder->select(${{modelNameCamelCase}}FilterData->meta->columns);
         }
 
-        if (!empty(${{modelNameCamelCase}}FilterData->meta->sortField)) {
+        if (! empty(${{modelNameCamelCase}}FilterData->meta->sortField)) {
             ${{modelNameCamelCase}}Builder->orderBy(${{modelNameCamelCase}}FilterData->meta->sortField, ${{modelNameCamelCase}}FilterData->meta->sortDirection);
         }
 
@@ -81,7 +65,6 @@ class {{modelName}}Repository
     /**
      * Get paginated {{modelNameSpaceCasePlural}}.
      *
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
      *
      * @return LengthAwarePaginator<{{modelName}}>
      */
@@ -92,14 +75,9 @@ class {{modelName}}Repository
 
     /**
      * Delete {{modelNameSpaceCase}}.
-     *
-     * @param int $id
-     *
-     * @return bool
      */
     public function delete(int $id): bool
     {
         return {{modelName}}::destroy($id) > 0;
     }
-
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\{{modelName}};
@@ -10,7 +12,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class {{modelName}}Factory extends Factory
 {
-
     /**
      * Define the model's default state.
      *
@@ -22,5 +23,4 @@ class {{modelName}}Factory extends Factory
             // Add the model properties here
         ];
     }
-
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests;
 
 use App\Data\{{modelName}}Data;
@@ -7,11 +9,8 @@ use App\Data\{{modelName}}FilterData;
 
 class {{modelName}}Request extends BaseRequest
 {
-
     /**
      * Get the validation rules that apply to the request.
-     *
-     * @return array
      */
     public function rules(): array
     {
@@ -20,8 +19,6 @@ class {{modelName}}Request extends BaseRequest
 
     /**
      * Get the error messages for the defined validation rules.
-     *
-     * @return array
      */
     public function messages(): array
     {
@@ -30,14 +27,12 @@ class {{modelName}}Request extends BaseRequest
 
     /**
      * Transform request to data object.
-     *
-     * @return {{modelName}}Data
      */
     public function toData(): {{modelName}}Data
     {
         return new {{modelName}}Data(
             // Add {{modelName}}Data properties here
-            id: $this->route('{{modelNameId}}'),
+            id: $this->routeId('{{modelNameId}}'),
             authUser: $this->getAuthUserData(),
             meta: $this->getMetaData()
         );
@@ -45,8 +40,6 @@ class {{modelName}}Request extends BaseRequest
 
     /**
      * Transform request to filter data object.
-     *
-     * @return {{modelName}}FilterData
      */
     public function toFilterData(): {{modelName}}FilterData
     {
@@ -57,5 +50,4 @@ class {{modelName}}Request extends BaseRequest
             meta: $this->getMetaData()
         );
     }
-
 }

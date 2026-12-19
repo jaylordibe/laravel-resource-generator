@@ -32,7 +32,8 @@ The host application must already provide:
 | Support types | `App\Http\Requests\GenericRequest` (`getRelations()`, `getAuthUserData()`, `getMetaData()`), `App\Utils\ResponseUtil` (`resource()`, `success()`), `App\Exceptions\BadRequestException` |
 | Table constants | `app/Constants/DatabaseTableConstant.php` (class `App\Constants\DatabaseTableConstant`) with a `USERS` constant |
 | Permissions | `app/Enums/UserPermission.php` (enum `App\Enums\UserPermission`, with at least one backed `case`), synced to the database by `PermissionsSeeder` |
-| Config | `custom.numeric_regex`, which constrains the `{id}` route parameters |
+| Route ids | `App\Http\Requests\BaseRequest::routeId()`, which reads the `{id}` route parameter as an int; the routes constrain it with `whereNumber()` |
+| Code style | Laravel Pint with `declare_strict_types`: every generated file declares `strict_types` and already passes `pint --test` |
 | Routes | `routes/api.php` with at least one top-level `use` import and a `->group(function () { … })` whose middleware includes `'auth:api'`. The new routes go at the end of the last such group; without one the command stops rather than place them elsewhere. |
 | Tests | `Tests\TestCase::actingAsSystemAdmin()`; `App\Models\User` with a factory; Laravel Passport |
 
@@ -121,6 +122,8 @@ group are added only when they are missing. A re-run after a failed one complete
 ```bash
 composer install
 composer test          # PHPUnit
+composer format        # Pint
+composer lint          # pint --test + Larastan
 ```
 
 Or in Docker (container `laravel-resource-generator`):

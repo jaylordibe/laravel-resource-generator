@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Enums\UserPermission;
@@ -16,19 +18,14 @@ use Illuminate\Support\Facades\Gate;
 
 class {{modelName}}Controller extends Controller
 {
-
     public function __construct(
         private readonly {{modelName}}Service ${{modelNameCamelCase}}Service
-    )
-    {
-    }
+    ) {}
 
     /**
      * Create {{modelNameSpaceCase}}.
      *
-     * @param {{modelName}}Request $request
      *
-     * @return JsonResponse|JsonResource
      * @throws BadRequestException
      */
     public function create({{modelName}}Request $request): JsonResponse|JsonResource
@@ -42,10 +39,6 @@ class {{modelName}}Controller extends Controller
 
     /**
      * Get paginated {{modelNameSpaceCasePlural}}.
-     *
-     * @param GenericRequest $request
-     *
-     * @return JsonResponse|JsonResource
      */
     public function getPaginated(GenericRequest $request): JsonResponse|JsonResource
     {
@@ -58,10 +51,7 @@ class {{modelName}}Controller extends Controller
     /**
      * Get {{modelNameSpaceCase}} by id.
      *
-     * @param GenericRequest $request
-     * @param int ${{modelNameId}}
      *
-     * @return JsonResponse|JsonResource
      * @throws BadRequestException
      */
     public function getById(GenericRequest $request, int ${{modelNameId}}): JsonResponse|JsonResource
@@ -74,10 +64,7 @@ class {{modelName}}Controller extends Controller
     /**
      * Update {{modelNameSpaceCase}}.
      *
-     * @param {{modelName}}Request $request
-     * @param int ${{modelNameId}}
      *
-     * @return JsonResponse|JsonResource
      * @throws BadRequestException
      */
     public function update({{modelName}}Request $request, int ${{modelNameId}}): JsonResponse|JsonResource
@@ -92,10 +79,7 @@ class {{modelName}}Controller extends Controller
     /**
      * Delete {{modelNameSpaceCase}}.
      *
-     * @param GenericRequest $request
-     * @param int ${{modelNameId}}
      *
-     * @return JsonResponse
      * @throws BadRequestException
      */
     public function delete(GenericRequest $request, int ${{modelNameId}}): JsonResponse
@@ -106,5 +90,4 @@ class {{modelName}}Controller extends Controller
 
         return ResponseUtil::success('{{modelNameUpperFirstSpaceCase}} deleted successfully.');
     }
-
 }

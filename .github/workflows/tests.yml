@@ -50,5 +50,11 @@ jobs:
       - name: Audit dependencies
         run: composer audit
 
+      - name: Check formatting
+        run: vendor/bin/pint --test
+
+      - name: Static analysis
+        run: vendor/bin/phpstan analyse --no-progress
+
       - name: Run tests
         run: vendor/bin/phpunit

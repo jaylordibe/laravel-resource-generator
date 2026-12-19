@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Data\{{modelName}}Data;
@@ -11,19 +13,14 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Service
 {
-
     public function __construct(
         private readonly {{modelName}}Repository ${{modelNameCamelCase}}Repository
-    )
-    {
-    }
+    ) {}
 
     /**
      * Create {{modelNameSpaceCase}}.
      *
-     * @param {{modelName}}Data ${{modelNameCamelCase}}Data
      *
-     * @return {{modelName}}|null
      * @throws BadRequestException
      */
     public function create({{modelName}}Data ${{modelNameCamelCase}}Data): ?{{modelName}}
@@ -40,7 +37,6 @@ class {{modelName}}Service
     /**
      * Get paginated {{modelNameSpaceCasePlural}}.
      *
-     * @param {{modelName}}FilterData ${{modelNameCamelCase}}FilterData
      *
      * @return LengthAwarePaginator<{{modelName}}>
      */
@@ -52,10 +48,7 @@ class {{modelName}}Service
     /**
      * Get {{modelNameSpaceCase}} by id.
      *
-     * @param int $id
-     * @param array $relations
      *
-     * @return {{modelName}}|null
      * @throws BadRequestException
      */
     public function getById(int $id, array $relations = []): ?{{modelName}}
@@ -72,9 +65,7 @@ class {{modelName}}Service
     /**
      * Update {{modelNameSpaceCase}}.
      *
-     * @param {{modelName}}Data ${{modelNameCamelCase}}Data
      *
-     * @return {{modelName}}|null
      * @throws BadRequestException
      */
     public function update({{modelName}}Data ${{modelNameCamelCase}}Data): ?{{modelName}}
@@ -97,20 +88,17 @@ class {{modelName}}Service
     /**
      * Delete {{modelNameSpaceCase}}.
      *
-     * @param int $id
      *
-     * @return bool
      * @throws BadRequestException
      */
     public function delete(int $id): bool
     {
         $isDeleted = $this->{{modelNameCamelCase}}Repository->delete($id);
 
-        if (!$isDeleted) {
+        if (! $isDeleted) {
             throw new BadRequestException('Failed to delete {{modelNameSpaceCase}}.');
         }
 
         return true;
     }
-
 }
