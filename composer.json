@@ -2,6 +2,7 @@
     "name": "jaylordibe/laravel-resource-generator",
     "description": "A resource generator for Laravel projects.",
     "type": "library",
+    "keywords": ["laravel", "generator", "scaffold", "crud", "artisan"],
     "license": "MIT",
     "authors": [
         {
@@ -9,18 +10,31 @@
             "email": "developer.jayibe@gmail.com"
         }
     ],
+    "support": {
+        "issues": "https://github.com/jaylordibe/laravel-resource-generator/issues",
+        "source": "https://github.com/jaylordibe/laravel-resource-generator"
+    },
     "require": {
         "php": "^8.3",
-        "illuminate/support": "^11.0",
-        "illuminate/console": "^11.0"
+        "illuminate/support": "^13.0",
+        "illuminate/console": "^13.0"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.0.1"
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.0"
     },
     "autoload": {
         "psr-4": {
             "JayLordIbe\\LaravelResourceGenerator\\": "src/"
         }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "JayLordIbe\\LaravelResourceGenerator\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
     },
     "extra": {
         "laravel": {
@@ -28,5 +42,10 @@
                 "JayLordIbe\\LaravelResourceGenerator\\Providers\\LaravelResourceGeneratorServiceProvider"
             ]
         }
-    }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
 }
