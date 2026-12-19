@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Composer library (`jaylordibe/laravel-resource-generator`) that adds one Artisan command to a host Laravel app. It is **not** a Laravel app itself — there is no `app/`, no `routes/`, no `phpunit.xml`, and no test suite here. Everything under `src/Stubs/` is a template for code that will live in a *consumer* project.
+A Composer library (`jaylordibe/laravel-resource-generator`) that adds one Artisan command to a host Laravel app. It is **not** a Laravel app itself — there is no `app/` or `routes/` here. Everything under `src/Stubs/` is a template for code that will live in a *consumer* project.
 
 ## Commands
 
@@ -17,31 +17,27 @@ docker exec -it laravel-resource-generator bash -c "composer validate"
 docker exec -it laravel-resource-generator bash -c "composer dump-autoload"
 ```
 
-There is no lint/test target — `phpunit/phpunit` is a dev dependency but no tests exist. Verification is done by installing the package in a consumer Laravel app and running:
-
-```bash
-php artisan app:generate-resource User
-```
+Tests: `composer test` (PHPUnit). `tests/Unit` covers `src/Support`; `tests/Feature` runs the command through Orchestra Testbench against a throwaway app tree in the system temp directory. CI (`.github/workflows/tests.yml`) runs `composer validate --strict` and PHPUnit on PHP 8.3, 8.4 and 8.5. A defect fix comes with a test that fails without it.
 
 ## Branching
 
-Branches track Laravel major versions: `laravel-11.x`, `laravel-12.x` (current), `main`. Changes to stubs/command usually need porting across the version branches; keep `composer.json` `illuminate/*` constraints aligned with the branch name.
+Branches track Laravel major versions: `laravel-13.x` (current, `^3.0`), `laravel-12.x` (`^2.0`) and `laravel-11.x` (`^1.0`), both frozen. `main` is the default branch and carries the current line. Changes to stubs/command usually need porting across the version branches; keep `composer.json` `illuminate/*` constraints aligned with the branch name.
 
 ## Architecture
 
-Three files do all the work:
-
 - `src/Providers/LaravelResourceGeneratorServiceProvider.php` — auto-discovered via `extra.laravel.providers`; registers the command only when `runningInConsole()`.
-- `src/Commands/LaravelResourceGeneratorCommand.php` — the entire generator.
+- `src/Commands/LaravelResourceGeneratorCommand.php` — the generator.
+- `src/Support/ModelName.php` — validates and StudlyCases the argument, and derives every name (tokens, table, constant, route prefix).
+- `src/Support/PhpSourceEditor.php` — the string edits on host files.
 - `src/Stubs/*.stub` — 12 templates.
 
 ### Generation flow (`handle()`)
 
-`app/Models/{Model}.php` existing is the gate for the "first time" artifacts: if the model does **not** exist, the command also creates the model, the migration (and appends a constant to `app/Constants/DatabaseTableConstant.php`), and appends routes to `routes/api.php`. The remaining artifacts are always attempted:
+The command creates the model, the migration (plus the constant in `app/Constants/DatabaseTableConstant.php`) and the routes in `routes/api.php`, then each layer in `RESOURCE_LAYERS`. Every step skips what already exists, so a re-run completes whatever an earlier run left out:
 
 | Stub | Destination |
 |---|---|
-| `Model` / `Migration` | `app/Models/`, `database/migrations/` (gated) |
+| `Model` / `Migration` | `app/Models/`, `database/migrations/` (skipped when any `*_create_{table}_table.php` exists) |
 | `Factory` | `database/factories/{Model}Factory.php` |
 | `Request` | `app/Http/Requests/{Model}Request.php` |
 | `Resource` | `app/Http/Resources/{Model}Resource.php` |
@@ -49,20 +45,20 @@ Three files do all the work:
 | `UnitTest`, `FeatureTest` | `tests/Unit/`, `tests/Feature/` |
 | `Controller` / `Service` / `Repository` | `app/Http/Controllers/`, `app/Services/`, `app/Repositories/` |
 
-Every writer is idempotent by the same pattern: `File::exists($path)` → print an error and skip, else write. Nothing is ever overwritten.
+Every writer is idempotent: an existing file is skipped, the constant is matched by name and the route group by its prefix. Nothing is ever overwritten.
 
-### Token substitution (`getStubFile()`)
+### Token substitution (`ModelName::tokens()`)
 
-Stubs use `{{modelName}}`-style placeholders resolved by a parallel `$search`/`$replace` pair of arrays. **When adding a placeholder you must append to both arrays at the same index** — they are positional, not keyed. Available tokens: `modelName`, `modelNamePlural`, `modelNameCamelCase(Plural)`, `modelNameKebabCase(Plural)`, `modelNameUpperKebabCasePlural`, `modelNameSnakeCase(Plural)`, `modelNameUpperSnakeCasePlural`, `modelNameSpaceCase(Plural)`, `modelNameUpperWordSpaceCase`, `modelNameUpperFirstSpaceCase`, `modelNameId`.
+Stubs use `{{modelName}}`-style placeholders, resolved from the keyed map in `ModelName::tokens()`; add a new placeholder there. Available tokens: `modelName`, `modelNamePlural`, `modelNameCamelCase(Plural)`, `modelNameKebabCase(Plural)`, `modelNameUpperKebabCasePlural`, `modelNameSnakeCase(Plural)`, `modelNameUpperSnakeCasePlural`, `modelNameSpaceCase(Plural)`, `modelNameUpperWordSpaceCase`, `modelNameUpperFirstSpaceCase`, `modelNameId`.
 
 ### Host-file mutation (fragile by design)
 
-Two methods edit files in the consumer project by raw string offset rather than parsing:
+`PhpSourceEditor` edits files in the consumer project by string position rather than parsing:
 
-- `addRoute()` — inserts a `use App\Http\Controllers\{Model}Controller;` after the *last* `use ` line, then inserts a route group before the **last** `});` in `routes/api.php` (i.e. it assumes the API routes are wrapped in a middleware group closure).
-- `createMigrationFile()` — inserts `const string X = '...';` before the last `}` in `app/Constants/DatabaseTableConstant.php` (that file must already exist; there is no guard).
+- `addRoutes()` — inserts `use App\Http\Controllers\{Model}Controller;` after the *last* `use ` line (skipped silently when the file has none), then the route group before the **last** `});` in `routes/api.php`. It fails when the file is missing or has no `});`.
+- `addDatabaseTableConstant()` — inserts `const string X = '...';` before the last `}` in `app/Constants/DatabaseTableConstant.php`; it fails when the file is missing.
 
-If you touch these, preserve the `substr_replace` offset arithmetic assumptions or the insert silently lands in the wrong place.
+`tests/Unit/PhpSourceEditorTest.php` pins these positions; extend it when you change them.
 
 ### Conventions the stubs impose on the consumer app
 
@@ -78,8 +74,8 @@ The generated code will not compile unless the host project already provides the
 ### Adding a new generated artifact
 
 1. Add `src/Stubs/{Name}.stub` using existing tokens.
-2. Add a `create{Name}File(string $modelName)` method following the exists-check/write/info pattern.
-3. Call it from `handle()` in the correct order (gated vs. always-run).
+2. Add it to `RESOURCE_LAYERS` with its destination path; `createFileFromStub()` does the rest.
+3. Extend `tests/Feature/GenerateResourceCommandTest.php`.
 
 ## Style
 

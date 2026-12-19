@@ -61,12 +61,12 @@ class LaravelResourceGeneratorCommand extends Command
 
         $this->info(PHP_EOL . "Generating resources for {$modelName} model..." . PHP_EOL);
 
-        // The model, its migration and its routes are created once. Re-running for an
-        // existing model tops up the remaining layers without touching them.
-        if (!File::exists(base_path("app/Models/{$modelName}.php"))
-            && !($this->createModelFile($modelName)
-                && $this->createMigrationFile($modelName)
-                && $this->addRoutes($modelName))) {
+        // Every step skips what already exists (a file, a create-table migration for the
+        // table, the constant, the route group), so a re-run completes whatever an
+        // earlier run left out and duplicates nothing.
+        if (!($this->createModelFile($modelName)
+            && $this->createMigrationFile($modelName)
+            && $this->addRoutes($modelName))) {
             return self::FAILURE;
         }
 

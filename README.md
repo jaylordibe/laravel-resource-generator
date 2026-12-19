@@ -98,16 +98,9 @@ users table. Add your own columns before migrating.
 
 ### Re-running
 
-Existing files are never overwritten: a file that already exists is skipped.
-
-- **Model exists** (`app/Models/{Model}.php`): the model, migration, table constant and
-  routes are not touched. Only missing files from the other layers are created.
-- **Model missing**: the migration is skipped if any `*_create_{table}_table.php` already
-  exists. The constant and the route group are added only if they are not already present.
-
-If a run fails after the model was written (for example, `routes/api.php` is missing), add
-the table constant and the routes by hand. A re-run will not add them, because the model
-now exists.
+Safe to re-run. Existing files are never overwritten, a create-table migration is not added
+when one for the table already exists, and the table constant and route group are added only
+when they are missing. A re-run after a failed one completes whatever it left out.
 
 ## Development
 
