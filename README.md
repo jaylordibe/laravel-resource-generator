@@ -16,7 +16,7 @@ controller, service, repository, unit and feature tests, and routes.
 
 | Package | Laravel | PHP  | Branch         | Status |
 |---------|---------|------|----------------|--------|
-| `^3.0`  | 13.x    | 8.3+ | `laravel-13.x` | Active |
+| `^3.0`  | 13.x    | 8.3+ | `main`         | Active |
 | `^2.0`  | 12.x    | 8.3+ | `laravel-12.x` | Frozen |
 | `^1.0`  | 11.x    | 8.3+ | `laravel-11.x` | Frozen |
 
@@ -31,9 +31,10 @@ The host application must already provide:
 | Base classes | `App\Models\BaseModel`, `App\Data\BaseData`, `App\Http\Requests\BaseRequest`, `App\Http\Resources\BaseResource` |
 | Support types | `App\Http\Requests\GenericRequest` (`getRelations()`, `getAuthUserData()`, `getMetaData()`), `App\Utils\ResponseUtil` (`resource()`, `success()`), `App\Exceptions\BadRequestException` |
 | Table constants | `app/Constants/DatabaseTableConstant.php` (class `App\Constants\DatabaseTableConstant`) with a `USERS` constant |
+| Permissions | `app/Enums/UserPermission.php` (enum `App\Enums\UserPermission`, with at least one backed `case`), synced to the database by `PermissionsSeeder` |
 | Config | `custom.numeric_regex`, which constrains the `{id}` route parameters |
-| Routes | `routes/api.php` with at least one `use` statement and a route group closure (`});`). The new route group goes before the last `});` in the file. |
-| Tests | `Tests\TestCase::loginSystemAdminUser()`, returning a bearer token |
+| Routes | `routes/api.php` with at least one top-level `use` import and a `->group(function () { … })` whose middleware includes `'auth:api'`. The new routes go at the end of the last such group; without one the command stops rather than place them elsewhere. |
+| Tests | `Tests\TestCase::actingAsSystemAdmin()`; `App\Models\User` with a factory; Laravel Passport |
 
 [laravel-api-starter](https://github.com/jaylordibe/laravel-api-starter) provides all of these.
 
@@ -78,19 +79,32 @@ For `AppVersion`:
 | Unit test | `tests/Unit/AppVersionUnitTest.php` |
 | Feature test | `tests/Feature/AppVersionFeatureTest.php` |
 
-It also edits two existing files:
+It also edits three existing files:
 
 - `app/Constants/DatabaseTableConstant.php`: adds `const string APP_VERSIONS = 'app_versions';`
-- `routes/api.php`: imports the controller and adds this group:
+- `app/Enums/UserPermission.php`: adds `CREATE_APP_VERSION`, `UPDATE_APP_VERSION` and `DELETE_APP_VERSION`
+- `routes/api.php`: imports the controller and adds this group inside your `auth:api` group:
 
 | Method | URI | Controller method |
 |--------|-----|-------------------|
 | `POST` | `/app-versions` | `create` |
 | `GET` | `/app-versions` | `getPaginated` |
-| `GET` | `/app-versions/all` | `getAll` |
 | `GET` | `/app-versions/{appVersionId}` | `getById` |
 | `PUT` | `/app-versions/{appVersionId}` | `update` |
 | `DELETE` | `/app-versions/{appVersionId}` | `delete` |
+
+### Authorization
+
+`create`, `update` and `delete` call `Gate::authorize()` with the new permission cases, and
+the generated feature test asserts that a signed-in user without them gets `403` and changes nothing. Keep its `validPayload()` valid as you add rules: requests are validated before the check runs. Reads are
+open to any signed-in user, as the routes sit in your authenticated group. Admin roles get
+the new cases through `UserPermission::fromUserRole()`; grant them to other roles there.
+
+Until the permissions reach the database every write answers `403`, admins included, so run
+`php artisan db:seed --class=PermissionsSeeder` locally (your deploy already runs it).
+
+The generator cannot know who owns a record. If a resource belongs to a user or an
+organisation, scope its repository queries to the caller before you ship it.
 
 The migration creates `id`, `created_at`, `updated_at` (set on update), a nullable
 `deleted_at`, and nullable `created_by`, `updated_by` and `deleted_by` foreign keys to the
@@ -98,9 +112,9 @@ users table. Add your own columns before migrating.
 
 ### Re-running
 
-Safe to re-run. Existing files are never overwritten, a create-table migration is not added
-when one for the table already exists, and the table constant and route group are added only
-when they are missing. A re-run after a failed one completes whatever it left out.
+The command checks every file it edits before writing anything. Safe to re-run. Existing files are never overwritten, a create-table migration is not added
+when one for the table already exists, and the table constant, permission cases and route
+group are added only when they are missing. A re-run after a failed one completes whatever it left out.
 
 ## Development
 
@@ -117,13 +131,14 @@ docker exec -it laravel-resource-generator vendor/bin/phpunit
 ./stop.sh
 ```
 
-CI runs `composer validate --strict` and PHPUnit on PHP 8.3, 8.4 and 8.5 for `main` and
+CI runs `composer validate --strict`, `composer audit` and PHPUnit on PHP 8.3, 8.4 and 8.5,
+against both the lowest and the newest dependencies `composer.json` allows, for `main` and
 every `laravel-*` branch.
 
 ## Contributing
 
-Open pull requests against the branch for the Laravel version you are targeting. New work
-goes to the newest line. Keep the `illuminate/*` constraints in `composer.json` aligned
+Open pull requests against `main`, which carries the current line. The `laravel-*`
+branches are frozen. Keep the `illuminate/*` constraints in `composer.json` aligned
 with that branch.
 
 ## License

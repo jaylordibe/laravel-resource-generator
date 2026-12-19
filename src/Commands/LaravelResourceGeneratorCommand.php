@@ -45,12 +45,33 @@ class LaravelResourceGeneratorCommand extends Command
     ];
 
     /**
+     * Host files the command edits, relative to the app root. All are checked before
+     * anything is written, so a host missing one gets no half-generated resource.
+     *
+     * @var list<string>
+     */
+    private const array HOST_FILES = [
+        'app/Constants/DatabaseTableConstant.php',
+        'app/Enums/UserPermission.php',
+        'routes/api.php'
+    ];
+
+    /**
+     * Whether this run added permission cases, which then need seeding.
+     *
+     * @var bool
+     */
+    private bool $addedPermissions = false;
+
+    /**
      * Execute the console command.
      *
      * @return int
      */
     public function handle(): int
     {
+        // The application can resolve the same command instance for more than one run.
+        $this->addedPermissions = false;
         $modelName = ModelName::resolve((string) $this->argument('model'));
 
         if ($modelName === null) {
@@ -59,13 +80,22 @@ class LaravelResourceGeneratorCommand extends Command
             return self::FAILURE;
         }
 
+        $missingHostFiles = array_filter(self::HOST_FILES, fn (string $file): bool => !File::exists(base_path($file)));
+
+        if ($missingHostFiles !== []) {
+            $this->error('This command edits files a laravel-api-starter app provides, and these are missing: ' . implode(', ', $missingHostFiles) . '. Nothing was generated.');
+
+            return self::FAILURE;
+        }
+
         $this->info(PHP_EOL . "Generating resources for {$modelName} model..." . PHP_EOL);
 
         // Every step skips what already exists (a file, a create-table migration for the
-        // table, the constant, the route group), so a re-run completes whatever an
-        // earlier run left out and duplicates nothing.
+        // table, the constant, the permission cases, the route group), so a re-run
+        // completes whatever an earlier run left out and duplicates nothing.
         if (!($this->createModelFile($modelName)
             && $this->createMigrationFile($modelName)
+            && $this->addPermissions($modelName)
             && $this->addRoutes($modelName))) {
             return self::FAILURE;
         }
@@ -77,6 +107,13 @@ class LaravelResourceGeneratorCommand extends Command
         }
 
         $this->info(PHP_EOL . "Done generating resources for {$modelName} model" . PHP_EOL);
+
+        if ($this->addedPermissions) {
+            $this->warn('Creating, updating and deleting are gated by the new UserPermission cases, and');
+            $this->warn('answer 403 for everyone until they are seeded: run');
+            $this->warn('`php artisan db:seed --class=PermissionsSeeder`. Grant them to other roles in');
+            $this->warn('UserPermission::fromUserRole() if needed.' . PHP_EOL);
+        }
 
         return self::SUCCESS;
     }
@@ -171,6 +208,51 @@ class LaravelResourceGeneratorCommand extends Command
     }
 
     /**
+     * Add the permission cases that gate the resource's writes to UserPermission.
+     *
+     * @param string $modelName
+     *
+     * @return bool
+     */
+    private function addPermissions(string $modelName): bool
+    {
+        $path = base_path('app/Enums/UserPermission.php');
+        $fileContents = $this->readFile($path);
+
+        if ($fileContents === null) {
+            return false;
+        }
+
+        $missing = '';
+
+        foreach (ModelName::permissions($modelName) as $caseName => $value) {
+            if (preg_match('/^[ \\t]*case\\s+' . $caseName . '\\b/m', $fileContents) === 1) {
+                $this->line("UserPermission::{$caseName} already exists. Skipping...");
+
+                continue;
+            }
+
+            $missing .= "    case {$caseName} = '{$value}';\n";
+        }
+
+        if ($missing === '') {
+            return true;
+        }
+
+        $updatedFileContents = PhpSourceEditor::insertAfterLastEnumCase($fileContents, $missing);
+
+        if ($updatedFileContents === null) {
+            $this->error("Could not locate a case in {$path}. Add the {$modelName} permissions manually.");
+
+            return false;
+        }
+
+        $this->addedPermissions = $this->writeFile($path, $updatedFileContents, 'updated');
+
+        return $this->addedPermissions;
+    }
+
+    /**
      * Register the resource routes on routes/api.php.
      *
      * @param string $modelName
@@ -197,15 +279,16 @@ class LaravelResourceGeneratorCommand extends Command
         $controllerClass = "{$modelName}Controller";
         $useStatement = "use App\\Http\\Controllers\\{$controllerClass};\n";
 
-        if (!str_contains($fileContents, $useStatement)) {
+        // Matched per line, so an existing import is found in a CRLF file too.
+        if (preg_match('/^' . preg_quote(rtrim($useStatement), '/') . '[ \t]*\R/m', $fileContents) !== 1) {
             $fileContents = PhpSourceEditor::insertAfterLastUseStatement($fileContents, $useStatement);
         }
 
         $routes = $this->buildRoutes($modelName, $controllerClass, $routePrefix);
-        $updatedFileContents = PhpSourceEditor::insertBeforeLastRouteGroupClose($fileContents, $routes);
+        $updatedFileContents = PhpSourceEditor::insertIntoRouteGroupGuardedBy($fileContents, $routes, 'auth:api');
 
         if ($updatedFileContents === null) {
-            $this->error("Could not locate the route group closing in {$path}. Add the {$routePrefix} routes manually.");
+            $this->error("Could not locate a route group with the auth:api middleware in {$path}. Add the {$routePrefix} routes to your authenticated group manually.");
 
             return false;
         }
@@ -233,7 +316,6 @@ class LaravelResourceGeneratorCommand extends Command
             Route::prefix('{$routePrefix}')->group(function () {
                 Route::post('/', [{$controllerClassName}, 'create']);
                 Route::get('/', [{$controllerClassName}, 'getPaginated']);
-                Route::get('/all', [{$controllerClassName}, 'getAll']);
                 Route::get('/{{$modelIdName}}', [{$controllerClassName}, 'getById'])->where('{$modelIdName}', config('custom.numeric_regex'));
                 Route::put('/{{$modelIdName}}', [{$controllerClassName}, 'update'])->where('{$modelIdName}', config('custom.numeric_regex'));
                 Route::delete('/{{$modelIdName}}', [{$controllerClassName}, 'delete'])->where('{$modelIdName}', config('custom.numeric_regex'));
