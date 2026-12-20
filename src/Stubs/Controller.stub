@@ -4,90 +4,72 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserPermission;
-use App\Exceptions\BadRequestException;
-use App\Http\Requests\GenericRequest;
-use App\Http\Requests\{{modelName}}Request;
+use App\Http\Requests\Create{{modelName}}Request;
+use App\Http\Requests\Update{{modelName}}Request;
+use App\Http\Requests\{{modelName}}FilterRequest;
 use App\Http\Resources\{{modelName}}Resource;
+use App\Models\{{modelName}};
 use App\Services\{{modelName}}Service;
-use App\Utils\ResponseUtil;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Routing\Controller;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 class {{modelName}}Controller extends Controller
 {
     public function __construct(
-        private readonly {{modelName}}Service ${{modelNameCamelCase}}Service
+        private readonly {{modelName}}Service ${{modelNameCamelCase}}Service,
     ) {}
 
     /**
-     * Create {{modelNameSpaceCase}}.
-     *
-     *
-     * @throws BadRequestException
+     * Create a {{modelNameSpaceCase}}.
      */
-    public function create({{modelName}}Request $request): JsonResponse|JsonResource
+    public function create(Create{{modelName}}Request $request): JsonResponse
     {
-        Gate::authorize(UserPermission::CREATE_{{modelNameUpperSnakeCase}});
-
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Service->create($request->toData());
-
-        return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCase}});
+        return (new {{modelName}}Resource($this->{{modelNameCamelCase}}Service->create($request->validated())))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
     }
 
     /**
-     * Get paginated {{modelNameSpaceCasePlural}}.
+     * Get a page of {{modelNameSpaceCasePlural}}.
      */
-    public function getPaginated(GenericRequest $request): JsonResponse|JsonResource
+    public function getPaginated({{modelName}}FilterRequest $request): AnonymousResourceCollection
     {
-        ${{modelNameCamelCase}}FilterData = {{modelName}}Request::createFrom($request)->toFilterData();
-        ${{modelNameCamelCasePlural}} = $this->{{modelNameCamelCase}}Service->getPaginated(${{modelNameCamelCase}}FilterData);
-
-        return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCasePlural}});
+        return {{modelName}}Resource::collection($this->{{modelNameCamelCase}}Service->getPaginated(
+            $request->sortField(),
+            $request->sortDirection(),
+            $request->perPage(),
+        ));
     }
 
     /**
-     * Get {{modelNameSpaceCase}} by id.
-     *
-     *
-     * @throws BadRequestException
+     * Get a {{modelNameSpaceCase}} by id.
      */
-    public function getById(GenericRequest $request, int ${{modelNameId}}): JsonResponse|JsonResource
+    public function getById(int ${{modelNameId}}): {{modelName}}Resource
     {
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Service->getById(${{modelNameId}}, $request->getRelations());
+        Gate::authorize('view', {{modelName}}::class);
 
-        return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCase}});
+        return new {{modelName}}Resource($this->{{modelNameCamelCase}}Service->getById(${{modelNameId}}));
     }
 
     /**
-     * Update {{modelNameSpaceCase}}.
-     *
-     *
-     * @throws BadRequestException
+     * Update a {{modelNameSpaceCase}}.
      */
-    public function update({{modelName}}Request $request, int ${{modelNameId}}): JsonResponse|JsonResource
+    public function update(Update{{modelName}}Request $request, int ${{modelNameId}}): {{modelName}}Resource
     {
-        Gate::authorize(UserPermission::UPDATE_{{modelNameUpperSnakeCase}});
-
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Service->update($request->toData());
-
-        return ResponseUtil::resource({{modelName}}Resource::class, ${{modelNameCamelCase}});
+        return new {{modelName}}Resource($this->{{modelNameCamelCase}}Service->update(${{modelNameId}}, $request->validated()));
     }
 
     /**
-     * Delete {{modelNameSpaceCase}}.
-     *
-     *
-     * @throws BadRequestException
+     * Delete a {{modelNameSpaceCase}}.
      */
-    public function delete(GenericRequest $request, int ${{modelNameId}}): JsonResponse
+    public function delete(int ${{modelNameId}}): Response
     {
-        Gate::authorize(UserPermission::DELETE_{{modelNameUpperSnakeCase}});
+        Gate::authorize('delete', {{modelName}}::class);
 
         $this->{{modelNameCamelCase}}Service->delete(${{modelNameId}});
 
-        return ResponseUtil::success('{{modelNameUpperFirstSpaceCase}} deleted successfully.');
+        return response()->noContent();
     }
 }

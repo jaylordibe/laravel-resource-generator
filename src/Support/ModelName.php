@@ -7,8 +7,8 @@ namespace JayLordIbe\LaravelResourceGenerator\Support;
 use Illuminate\Support\Str;
 
 /**
- * Validates the model name given on the command line and derives every casing
- * variant the stubs substitute.
+ * Validates the model name given on the command line and derives every name the
+ * stubs substitute.
  */
 final class ModelName
 {
@@ -21,8 +21,22 @@ final class ModelName
     private const string PATTERN = '/^[A-Za-z][A-Za-z0-9]*$/';
 
     /**
-     * Normalise and validate a raw model name.
+     * Names PHP reads as plain names but reserves for types, so no class may take them.
      *
+     * @var list<string>
+     */
+    private const array RESERVED_TYPE_NAMES = ['bool', 'false', 'float', 'int', 'iterable', 'mixed', 'never', 'null', 'object', 'parent', 'self', 'static', 'string', 'true', 'void'];
+
+    /**
+     * Names the generated files cannot take although PHP allows them: the controller extends its
+     * namespace's Controller without importing it.
+     *
+     * @var list<string>
+     */
+    private const array UNUSABLE_NAMES = ['controller'];
+
+    /**
+     * Normalise and validate a raw model name.
      *
      * @return string|null The StudlyCase name, or null when it is unusable.
      */
@@ -37,76 +51,49 @@ final class ModelName
             return null;
         }
 
-        return Str::studly($trimmedModelName);
+        $modelName = Str::studly($trimmedModelName);
+
+        return self::isReservedWord($modelName) || in_array(strtolower($modelName), self::UNUSABLE_NAMES, true) ? null : $modelName;
+    }
+
+    /**
+     * Whether PHP forbids a name as a class name: a keyword, or a reserved type name.
+     */
+    private static function isReservedWord(string $name): bool
+    {
+        // PHP's own tokenizer knows its keywords: anything not read as a plain name is one.
+        $token = token_get_all("<?php {$name}")[1] ?? null;
+
+        return ! is_array($token) || $token[0] !== T_STRING || in_array(strtolower($name), self::RESERVED_TYPE_NAMES, true);
     }
 
     /**
      * Build the stub token map for a model name.
      *
-     *
      * @return array<string, string>
      */
     public static function tokens(string $modelName): array
     {
-        $modelNamePlural = Str::plural($modelName);
         $modelNameCamelCase = Str::camel($modelName);
-        $modelNameKebabCasePlural = Str::kebab($modelNamePlural);
-        $modelNameSnakeCase = Str::snake($modelName);
-        $modelNameSnakeCasePlural = Str::snake($modelNamePlural);
-        $modelNameSpaceCase = Str::replace('_', ' ', $modelNameSnakeCase);
 
         return [
             '{{modelName}}' => $modelName,
-            '{{modelNamePlural}}' => $modelNamePlural,
             '{{modelNameCamelCase}}' => $modelNameCamelCase,
-            '{{modelNameCamelCasePlural}}' => Str::camel($modelNamePlural),
-            '{{modelNameKebabCase}}' => Str::kebab($modelName),
-            '{{modelNameKebabCasePlural}}' => $modelNameKebabCasePlural,
-            '{{modelNameUpperKebabCasePlural}}' => Str::upper($modelNameKebabCasePlural),
-            '{{modelNameSnakeCase}}' => $modelNameSnakeCase,
-            '{{modelNameSnakeCasePlural}}' => $modelNameSnakeCasePlural,
-            '{{modelNameUpperSnakeCase}}' => Str::upper($modelNameSnakeCase),
-            '{{modelNameUpperSnakeCasePlural}}' => Str::upper($modelNameSnakeCasePlural),
-            '{{modelNameSpaceCase}}' => $modelNameSpaceCase,
-            '{{modelNameSpaceCasePlural}}' => Str::replace('_', ' ', $modelNameSnakeCasePlural),
-            '{{modelNameUpperWordSpaceCase}}' => ucwords($modelNameSpaceCase),
-            '{{modelNameUpperFirstSpaceCase}}' => ucfirst($modelNameSpaceCase),
             '{{modelNameId}}' => "{$modelNameCamelCase}Id",
+            '{{modelNameSpaceCase}}' => Str::replace('_', ' ', Str::snake($modelName)),
+            '{{modelNameSpaceCasePlural}}' => Str::replace('_', ' ', Str::snake(Str::plural($modelName))),
+            '{{tableName}}' => self::tableName($modelName),
+            '{{routePrefix}}' => self::routePrefix($modelName),
         ];
     }
 
     /**
-     * The database table name for a model.
+     * The database table name for a model: the one Eloquent derives for it, so the
+     * generated model needs no $table.
      */
     public static function tableName(string $modelName): string
     {
-        return Str::lower(Str::snake(Str::plural($modelName)));
-    }
-
-    /**
-     * The DatabaseTableConstant name for a model.
-     */
-    public static function tableConstantName(string $modelName): string
-    {
-        return Str::upper(Str::snake(Str::plural($modelName)));
-    }
-
-    /**
-     * The UserPermission case names gating a model's writes, keyed by their values.
-     *
-     *
-     * @return array<string, string> case name => value, e.g. CREATE_APP_VERSION => create_app_version
-     */
-    public static function permissions(string $modelName): array
-    {
-        $permissions = [];
-
-        foreach (['create', 'update', 'delete'] as $action) {
-            $value = $action.'_'.Str::snake($modelName);
-            $permissions[Str::upper($value)] = $value;
-        }
-
-        return $permissions;
+        return Str::snake(Str::pluralStudly($modelName));
     }
 
     /**
@@ -115,5 +102,13 @@ final class ModelName
     public static function routePrefix(string $modelName): string
     {
         return Str::lower(Str::kebab(Str::plural($modelName)));
+    }
+
+    /**
+     * The permission ability that gates one write on a model, e.g. app_versions.create.
+     */
+    public static function ability(string $modelName, string $action): string
+    {
+        return self::tableName($modelName).".{$action}";
     }
 }

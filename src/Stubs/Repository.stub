@@ -4,80 +4,82 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Data\{{modelName}}Data;
-use App\Data\{{modelName}}FilterData;
 use App\Models\{{modelName}};
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Repository
 {
     /**
-     * Save {{modelNameSpaceCase}}.
-     */
-    public function save({{modelName}}Data ${{modelNameCamelCase}}Data, ?{{modelName}} ${{modelNameCamelCase}} = null): ?{{modelName}}
-    {
-        ${{modelNameCamelCase}} ??= new {{modelName}};
-        ${{modelNameCamelCase}}->save();
-
-        return ${{modelNameCamelCase}}->refresh();
-    }
-
-    /**
-     * Find {{modelNameSpaceCase}} by id.
-     */
-    public function findById(int $id, array $relations = [], array $columns = ['*']): ?{{modelName}}
-    {
-        return {{modelName}}::with($relations)->where('id', $id)->first($columns);
-    }
-
-    /**
-     * Checks if the {{modelNameSpaceCase}} exists.
-     */
-    public function exists(int $id): bool
-    {
-        return {{modelName}}::where('id', $id)->exists();
-    }
-
-    /**
-     * Apply filters to {{modelNameSpaceCase}} query.
+     * The query every read, update and delete starts from.
      *
-     * @param  Builder<{{modelName}}>  ${{modelNameCamelCase}}Builder
+     * Scope it here (e.g. to the signed-in user's records) and every action follows,
+     * answering 404 for a record out of reach.
+     *
      * @return Builder<{{modelName}}>
      */
-    public function applyFilters(Builder ${{modelNameCamelCase}}Builder, {{modelName}}FilterData ${{modelNameCamelCase}}FilterData): Builder
+    public function query(): Builder
     {
-        if (! empty(${{modelNameCamelCase}}FilterData->meta->relations)) {
-            ${{modelNameCamelCase}}Builder->with(${{modelNameCamelCase}}FilterData->meta->relations);
-        }
-
-        if (! empty(${{modelNameCamelCase}}FilterData->meta->columns)) {
-            ${{modelNameCamelCase}}Builder->select(${{modelNameCamelCase}}FilterData->meta->columns);
-        }
-
-        if (! empty(${{modelNameCamelCase}}FilterData->meta->sortField)) {
-            ${{modelNameCamelCase}}Builder->orderBy(${{modelNameCamelCase}}FilterData->meta->sortField, ${{modelNameCamelCase}}FilterData->meta->sortDirection);
-        }
-
-        return ${{modelNameCamelCase}}Builder;
+        return {{modelName}}::query();
     }
 
     /**
-     * Get paginated {{modelNameSpaceCasePlural}}.
+     * Create a {{modelNameSpaceCase}}.
      *
-     *
-     * @return LengthAwarePaginator<{{modelName}}>
+     * @param  array<string, mixed>  $attributes
      */
-    public function getPaginated({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): LengthAwarePaginator
+    public function create(array $attributes): {{modelName}}
     {
-        return $this->applyFilters({{modelName}}::query(), ${{modelNameCamelCase}}FilterData)->paginate(${{modelNameCamelCase}}FilterData->meta->perPage);
+        // Refreshed so the response carries the column defaults the database filled in.
+        return {{modelName}}::query()->create($attributes)->refresh();
     }
 
     /**
-     * Delete {{modelNameSpaceCase}}.
+     * Find a {{modelNameSpaceCase}} by id, or fail with a 404.
+     *
+     * @throws ModelNotFoundException<{{modelName}}>
      */
-    public function delete(int $id): bool
+    public function findOrFail(int $id): {{modelName}}
     {
-        return {{modelName}}::destroy($id) > 0;
+        return $this->query()->findOrFail($id);
+    }
+
+    /**
+     * Get a page of {{modelNameSpaceCasePlural}}.
+     *
+     * @param  'asc'|'desc'  $sortDirection
+     * @return LengthAwarePaginator<int, {{modelName}}>
+     */
+    public function getPaginated(string $sortField, string $sortDirection, int $perPage): LengthAwarePaginator
+    {
+        $query = $this->query()->orderBy($sortField, $sortDirection);
+
+        // The id breaks ties, so rows sharing a sort value never repeat or vanish across pages.
+        if ($sortField !== 'id') {
+            $query->orderBy('id', $sortDirection);
+        }
+
+        return $query->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * Update a {{modelNameSpaceCase}}.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function update({{modelName}} ${{modelNameCamelCase}}, array $attributes): {{modelName}}
+    {
+        ${{modelNameCamelCase}}->update($attributes);
+
+        return ${{modelNameCamelCase}};
+    }
+
+    /**
+     * Delete a {{modelNameSpaceCase}}: soft, so it can be restored; forceDelete() removes it for good.
+     */
+    public function delete({{modelName}} ${{modelNameCamelCase}}): void
+    {
+        ${{modelNameCamelCase}}->delete();
     }
 }

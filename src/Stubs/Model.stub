@@ -4,26 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Constants\DatabaseTableConstant;
+use Database\Factories\{{modelName}}Factory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
-/**
- * Document each column with a property tag and each relationship with a property-read tag.
- */
-class {{modelName}} extends BaseModel
+#[Fillable([])]
+class {{modelName}} extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = DatabaseTableConstant::{{modelNameUpperSnakeCasePlural}};
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
-    protected $fillable = [];
+    /** @use HasFactory<{{modelName}}Factory> */
+    use HasFactory, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.
