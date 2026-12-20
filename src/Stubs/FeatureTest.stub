@@ -6,18 +6,19 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\{{modelName}};
-use Laravel\Passport\Passport;
-use PHPUnit\Framework\Attributes\Test;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 class {{modelName}}FeatureTest extends TestCase
 {
-    private string $resource = '/api/{{modelNameKebabCasePlural}}';
+    use RefreshDatabase;
+
+    private const string URI = '/api/{{routePrefix}}';
 
     /**
-     * A payload that passes {{modelName}}Request's rules. Fill it in as you add rules: the
-     * request is validated before the controller's permission check runs, so an invalid
-     * payload would answer 422 and the forbidden test below would stop testing the gate.
+     * A body that passes Create{{modelName}}Request's and Update{{modelName}}Request's rules.
+     * Fill it in as you add rules.
      *
      * @return array<string, mixed>
      */
@@ -26,77 +27,116 @@ class {{modelName}}FeatureTest extends TestCase
         return [];
     }
 
-    #[Test]
-    public function test_create(): void
+    /**
+     * Sign in a user who holds the given {{tableName}} abilities, e.g. create.
+     */
+    private function signInWith(string ...$abilities): void
     {
-        $this->actingAsSystemAdmin();
-        $payload = $this->validPayload();
-        $response = $this->post($this->resource, $payload);
+        foreach ($abilities as $ability) {
+            Gate::define("{{tableName}}.{$ability}", fn (): bool => true);
+        }
 
-        $response->assertCreated()->assertJson($payload);
+        $this->actingAs(User::factory()->create(), '{{authGuard}}');
     }
 
-    #[Test]
-    public function test_writes_need_their_permission(): void
+    public function test_create(): void
     {
-        Passport::actingAs(User::factory()->create());
-        /** @var {{modelName}} ${{modelNameCamelCase}} */
-        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $before = ${{modelNameCamelCase}}->refresh()->getAttributes();
+        $this->signInWith('create');
         $payload = $this->validPayload();
 
-        $this->post($this->resource, $payload)->assertForbidden();
-        $this->put("{$this->resource}/{${{modelNameCamelCase}}->id}", $payload)->assertForbidden();
-        $this->delete("{$this->resource}/{${{modelNameCamelCase}}->id}")->assertForbidden();
+        $response = $this->postJson(self::URI, $payload);
+
+        $response->assertCreated()->assertJson(['data' => $payload]);
+        $this->assertDatabaseHas('{{tableName}}', ['id' => $response->json('data.id'), ...$payload]);
+    }
+
+    public function test_get_paginated(): void
+    {
+        $this->signInWith();
+        {{modelName}}::factory()->count(3)->create();
+
+        $response = $this->getJson(self::URI.'?per_page=2');
+
+        $response->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonStructure(['data', 'links', 'meta']);
+    }
+
+    public function test_get_paginated_rejects_an_unknown_sort_and_an_oversized_page(): void
+    {
+        $this->signInWith();
+
+        $this->getJson(self::URI.'?sort=password')->assertUnprocessable()->assertJsonValidationErrors('sort');
+        $this->getJson(self::URI.'?per_page=101')->assertUnprocessable()->assertJsonValidationErrors('per_page');
+    }
+
+    public function test_get_by_id(): void
+    {
+        $this->signInWith();
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
+
+        $this->getJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertOk()->assertJsonPath('data.id', ${{modelNameCamelCase}}->id);
+    }
+
+    public function test_update(): void
+    {
+        $this->signInWith('update');
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
+        $payload = $this->validPayload();
+
+        $response = $this->putJson(self::URI."/{${{modelNameCamelCase}}->id}", $payload);
+
+        $response->assertOk()->assertJson(['data' => ['id' => ${{modelNameCamelCase}}->id, ...$payload]]);
+        $this->assertDatabaseHas('{{tableName}}', ['id' => ${{modelNameCamelCase}}->id, ...$payload]);
+    }
+
+    public function test_delete(): void
+    {
+        $this->signInWith('delete');
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
+
+        $this->deleteJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertNoContent();
+
+        $this->assertSoftDeleted(${{modelNameCamelCase}});
+        $this->getJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertNotFound();
+    }
+
+    public function test_writes_need_their_ability(): void
+    {
+        $this->signInWith();
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
+        $before = ${{modelNameCamelCase}}->refresh()->getAttributes();
+
+        // The ability is checked before validation, so even an invalid body is refused with a 403.
+        $this->postJson(self::URI, ['id' => 'invalid'])->assertForbidden();
+        $this->putJson(self::URI."/{${{modelNameCamelCase}}->id}", ['id' => 'invalid'])->assertForbidden();
+        $this->deleteJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertForbidden();
 
         // A 403 is not enough: nothing may have been written before the check refused it.
         $this->assertSame($before, ${{modelNameCamelCase}}->refresh()->getAttributes());
         $this->assertSame(1, {{modelName}}::withTrashed()->count());
     }
 
-    #[Test]
-    public function test_get_paginated(): void
+    public function test_guests_are_unauthenticated(): void
     {
-        $this->actingAsSystemAdmin();
-        {{modelName}}::factory()->count(15)->create();
-        $response = $this->get($this->resource);
+        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
 
-        $response->assertOk()->assertJsonStructure(['data', 'links', 'meta']);
-        $this->assertNotEmpty($response->json('data'));
+        $this->postJson(self::URI, $this->validPayload())->assertUnauthorized();
+        $this->getJson(self::URI)->assertUnauthorized();
+        $this->getJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertUnauthorized();
+        $this->putJson(self::URI."/{${{modelNameCamelCase}}->id}", $this->validPayload())->assertUnauthorized();
+        $this->deleteJson(self::URI."/{${{modelNameCamelCase}}->id}")->assertUnauthorized();
     }
 
-    #[Test]
-    public function test_get_by_id(): void
+    public function test_a_missing_record_is_not_found(): void
     {
-        $this->actingAsSystemAdmin();
-        /** @var {{modelName}} ${{modelNameCamelCase}} */
-        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $response = $this->get("{$this->resource}/{${{modelNameCamelCase}}->id}");
+        $this->signInWith('update', 'delete');
+        $missingId = {{modelName}}::factory()->create()->id;
+        {{modelName}}::query()->whereKey($missingId)->forceDelete();
 
-        $response->assertOk()->assertJson(['id' => ${{modelNameCamelCase}}->id]);
-    }
-
-    #[Test]
-    public function test_update(): void
-    {
-        $this->actingAsSystemAdmin();
-        /** @var {{modelName}} ${{modelNameCamelCase}} */
-        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $payload = $this->validPayload();
-        $response = $this->put("{$this->resource}/{${{modelNameCamelCase}}->id}", $payload);
-
-        $response->assertOk()->assertJson(['id' => ${{modelNameCamelCase}}->id, ...$payload]);
-    }
-
-    #[Test]
-    public function test_delete(): void
-    {
-        $this->actingAsSystemAdmin();
-        /** @var {{modelName}} ${{modelNameCamelCase}} */
-        ${{modelNameCamelCase}} = {{modelName}}::factory()->create();
-        $response = $this->delete("{$this->resource}/{${{modelNameCamelCase}}->id}");
-
-        $response->assertOk()->assertJson(['success' => true]);
-        $this->assertSoftDeleted(${{modelNameCamelCase}});
+        $this->getJson(self::URI."/{$missingId}")->assertNotFound();
+        $this->putJson(self::URI."/{$missingId}", $this->validPayload())->assertNotFound();
+        $this->deleteJson(self::URI."/{$missingId}")->assertNotFound();
     }
 }

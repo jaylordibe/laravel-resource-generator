@@ -2,7 +2,8 @@ name: tests
 
 on:
   push:
-    branches: [main, 'laravel-*']
+    # main carries 4.x; 3.x and the laravel-NN.x lines are frozen release branches.
+    branches: [main, '*.x']
   pull_request:
 
 # Read-only token: the job only checks out and tests.
@@ -58,3 +59,34 @@ jobs:
 
       - name: Run tests
         run: vendor/bin/phpunit
+
+  # The package's own tests cannot show the generated code works in a real app, so each cell
+  # creates a stock laravel/laravel app, generates a resource and runs it there.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: '8.5', variant: sanctum, framework: stable }
+          - { php: '8.3', variant: sanctum, framework: lowest }
+          - { php: '8.5', variant: passport, framework: stable }
+          - { php: '8.5', variant: spatie, framework: stable }
+
+    name: Stock app (PHP ${{ matrix.php }}, ${{ matrix.variant }}, ${{ matrix.framework }})
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Generate and test a resource in a stock app
+        run: .github/scripts/stock-app-smoke.sh ${{ matrix.variant }} ${{ matrix.framework }} "$RUNNER_TEMP"

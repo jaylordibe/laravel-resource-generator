@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JayLordIbe\LaravelResourceGenerator\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use JayLordIbe\LaravelResourceGenerator\Commands\LaravelResourceGeneratorCommand;
+use JayLordIbe\LaravelResourceGenerator\Commands\MakeApiCrudCommand;
 
 class LaravelResourceGeneratorServiceProvider extends ServiceProvider
 {
@@ -24,7 +24,7 @@ class LaravelResourceGeneratorServiceProvider extends ServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->commands([
-                LaravelResourceGeneratorCommand::class,
+                MakeApiCrudCommand::class,
             ]);
         }
     }

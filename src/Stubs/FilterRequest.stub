@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Models\{{modelName}};
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+
+class {{modelName}}FilterRequest extends FormRequest
+{
+    /**
+     * The columns a client may sort by. Never add one whose order must not be learned.
+     *
+     * @var list<string>
+     */
+    public const array SORTABLE_FIELDS = ['id', 'created_at', 'updated_at'];
+
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return Gate::allows('viewAny', {{modelName}}::class);
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'sort' => ['nullable', 'string', Rule::in(self::SORTABLE_FIELDS)],
+            'direction' => ['nullable', 'string', Rule::in(['asc', 'desc'])],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ];
+    }
+
+    /**
+     * The column to sort by, newest id when none is given.
+     */
+    public function sortField(): string
+    {
+        return $this->string('sort')->toString() ?: 'id';
+    }
+
+    /**
+     * The sort direction, descending when none is given.
+     *
+     * @return 'asc'|'desc'
+     */
+    public function sortDirection(): string
+    {
+        return $this->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
+    }
+
+    /**
+     * The page size, Eloquent's 15 when none is given.
+     */
+    public function perPage(): int
+    {
+        return $this->integer('per_page') ?: 15;
+    }
+}

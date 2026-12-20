@@ -1,8 +1,8 @@
 {
     "name": "jaylordibe/laravel-resource-generator",
-    "description": "A resource generator for Laravel projects.",
+    "description": "One Artisan command that scaffolds an authenticated, tested API CRUD resource (controller, service, repository) in a stock Laravel app.",
     "type": "library",
-    "keywords": ["laravel", "generator", "scaffold", "crud", "artisan"],
+    "keywords": ["laravel", "generator", "scaffold", "crud", "api", "repository-pattern", "artisan"],
     "license": "MIT",
     "authors": [
         {
@@ -24,6 +24,11 @@
         "laravel/pint": "^1.33",
         "orchestra/testbench": "^11.0",
         "phpunit/phpunit": "^12.0"
+    },
+    "suggest": {
+        "laravel/sanctum": "The generated routes need a token guard: `php artisan install:api` installs Sanctum.",
+        "laravel/passport": "Or Passport, through `php artisan install:api --passport`.",
+        "spatie/laravel-permission": "Grants the generated create/update/delete abilities as permissions."
     },
     "autoload": {
         "psr-4": {
@@ -48,6 +53,9 @@
             "providers": [
                 "JayLordIbe\\LaravelResourceGenerator\\Providers\\LaravelResourceGeneratorServiceProvider"
             ]
+        },
+        "branch-alias": {
+            "dev-main": "4.x-dev"
         }
     },
     "config": {

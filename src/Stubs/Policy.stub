@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Models\User;
+
+/**
+ * Who may do what with {{modelNameSpaceCasePlural}}. Which records a user can reach is
+ * decided in {{modelName}}Repository::query(), so a record out of their reach is a 404.
+ */
+class {{modelName}}Policy
+{
+    /**
+     * Determine whether the user can list {{modelNameSpaceCasePlural}}.
+     */
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine whether the user can view a {{modelNameSpaceCase}}.
+     */
+    public function view(User $user): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine whether the user can create {{modelNameSpaceCasePlural}}.
+     *
+     * Denied until the ability is granted: as a permission with spatie/laravel-permission,
+     * whose Gate::before grants the permissions a user holds, or with Gate::define().
+     */
+    public function create(User $user): bool
+    {
+        return $user->can('{{tableName}}.create');
+    }
+
+    /**
+     * Determine whether the user can update {{modelNameSpaceCasePlural}}.
+     */
+    public function update(User $user): bool
+    {
+        return $user->can('{{tableName}}.update');
+    }
+
+    /**
+     * Determine whether the user can delete {{modelNameSpaceCasePlural}}.
+     */
+    public function delete(User $user): bool
+    {
+        return $user->can('{{tableName}}.delete');
+    }
+}

@@ -4,101 +4,67 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Data\{{modelName}}Data;
-use App\Data\{{modelName}}FilterData;
-use App\Exceptions\BadRequestException;
 use App\Models\{{modelName}};
 use App\Repositories\{{modelName}}Repository;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class {{modelName}}Service
 {
     public function __construct(
-        private readonly {{modelName}}Repository ${{modelNameCamelCase}}Repository
+        private readonly {{modelName}}Repository ${{modelNameCamelCase}}Repository,
     ) {}
 
     /**
-     * Create {{modelNameSpaceCase}}.
+     * Create a {{modelNameSpaceCase}}.
      *
-     *
-     * @throws BadRequestException
+     * @param  array<string, mixed>  $attributes  The request's validated input.
      */
-    public function create({{modelName}}Data ${{modelNameCamelCase}}Data): ?{{modelName}}
+    public function create(array $attributes): {{modelName}}
     {
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Repository->save(${{modelNameCamelCase}}Data);
-
-        if (empty(${{modelNameCamelCase}})) {
-            throw new BadRequestException('Failed to create {{modelNameSpaceCase}}.');
-        }
-
-        return ${{modelNameCamelCase}};
+        return $this->{{modelNameCamelCase}}Repository->create($attributes);
     }
 
     /**
-     * Get paginated {{modelNameSpaceCasePlural}}.
+     * Get a page of {{modelNameSpaceCasePlural}}.
      *
-     *
-     * @return LengthAwarePaginator<{{modelName}}>
+     * @param  'asc'|'desc'  $sortDirection
+     * @return LengthAwarePaginator<int, {{modelName}}>
      */
-    public function getPaginated({{modelName}}FilterData ${{modelNameCamelCase}}FilterData): LengthAwarePaginator
+    public function getPaginated(string $sortField, string $sortDirection, int $perPage): LengthAwarePaginator
     {
-        return $this->{{modelNameCamelCase}}Repository->getPaginated(${{modelNameCamelCase}}FilterData);
+        return $this->{{modelNameCamelCase}}Repository->getPaginated($sortField, $sortDirection, $perPage);
     }
 
     /**
-     * Get {{modelNameSpaceCase}} by id.
+     * Get a {{modelNameSpaceCase}} by id.
      *
-     *
-     * @throws BadRequestException
+     * @throws ModelNotFoundException<{{modelName}}>
      */
-    public function getById(int $id, array $relations = []): ?{{modelName}}
+    public function getById(int $id): {{modelName}}
     {
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Repository->findById($id, $relations);
-
-        if (empty(${{modelNameCamelCase}})) {
-            throw new BadRequestException('{{modelNameUpperFirstSpaceCase}} not found.');
-        }
-
-        return ${{modelNameCamelCase}};
+        return $this->{{modelNameCamelCase}}Repository->findOrFail($id);
     }
 
     /**
-     * Update {{modelNameSpaceCase}}.
+     * Update a {{modelNameSpaceCase}}.
      *
+     * @param  array<string, mixed>  $attributes  The request's validated input.
      *
-     * @throws BadRequestException
+     * @throws ModelNotFoundException<{{modelName}}>
      */
-    public function update({{modelName}}Data ${{modelNameCamelCase}}Data): ?{{modelName}}
+    public function update(int $id, array $attributes): {{modelName}}
     {
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Repository->findById(${{modelNameCamelCase}}Data->id);
-
-        if (empty(${{modelNameCamelCase}})) {
-            throw new BadRequestException('Failed to update {{modelNameSpaceCase}}.');
-        }
-
-        ${{modelNameCamelCase}} = $this->{{modelNameCamelCase}}Repository->save(${{modelNameCamelCase}}Data, ${{modelNameCamelCase}});
-
-        if (empty(${{modelNameCamelCase}})) {
-            throw new BadRequestException('Failed to update {{modelNameSpaceCase}}.');
-        }
-
-        return ${{modelNameCamelCase}};
+        return $this->{{modelNameCamelCase}}Repository->update($this->{{modelNameCamelCase}}Repository->findOrFail($id), $attributes);
     }
 
     /**
-     * Delete {{modelNameSpaceCase}}.
+     * Delete a {{modelNameSpaceCase}}.
      *
-     *
-     * @throws BadRequestException
+     * @throws ModelNotFoundException<{{modelName}}>
      */
-    public function delete(int $id): bool
+    public function delete(int $id): void
     {
-        $isDeleted = $this->{{modelNameCamelCase}}Repository->delete($id);
-
-        if (! $isDeleted) {
-            throw new BadRequestException('Failed to delete {{modelNameSpaceCase}}.');
-        }
-
-        return true;
+        $this->{{modelNameCamelCase}}Repository->delete($this->{{modelNameCamelCase}}Repository->findOrFail($id));
     }
 }

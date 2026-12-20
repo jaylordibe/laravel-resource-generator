@@ -55,60 +55,59 @@ class ModelNameTest extends TestCase
             'dot' => ['AppVersion.php'],
             'backslash' => ['App\\Version'],
             'null byte' => ["AppVersion\0"],
+            'keyword' => ['List'],
+            'keyword in another case' => ['match'],
+            'reserved type name' => ['Int'],
+            'reserved type name in lowercase' => ['string'],
+            'the base controller the controller extends unimported' => ['Controller'],
         ];
     }
 
     #[Test]
-    public function test_tokens_cover_every_casing_variant_for_a_compound_name(): void
+    public function test_tokens_cover_every_name_the_stubs_use(): void
     {
-        $tokens = ModelName::tokens('AppVersion');
-
-        $this->assertSame('AppVersion', $tokens['{{modelName}}']);
-        $this->assertSame('AppVersions', $tokens['{{modelNamePlural}}']);
-        $this->assertSame('appVersion', $tokens['{{modelNameCamelCase}}']);
-        $this->assertSame('appVersions', $tokens['{{modelNameCamelCasePlural}}']);
-        $this->assertSame('app-version', $tokens['{{modelNameKebabCase}}']);
-        $this->assertSame('app-versions', $tokens['{{modelNameKebabCasePlural}}']);
-        $this->assertSame('APP-VERSIONS', $tokens['{{modelNameUpperKebabCasePlural}}']);
-        $this->assertSame('app_version', $tokens['{{modelNameSnakeCase}}']);
-        $this->assertSame('app_versions', $tokens['{{modelNameSnakeCasePlural}}']);
-        $this->assertSame('APP_VERSION', $tokens['{{modelNameUpperSnakeCase}}']);
-        $this->assertSame('APP_VERSIONS', $tokens['{{modelNameUpperSnakeCasePlural}}']);
-        $this->assertSame('app version', $tokens['{{modelNameSpaceCase}}']);
-        $this->assertSame('app versions', $tokens['{{modelNameSpaceCasePlural}}']);
-        $this->assertSame('App Version', $tokens['{{modelNameUpperWordSpaceCase}}']);
-        $this->assertSame('App version', $tokens['{{modelNameUpperFirstSpaceCase}}']);
-        $this->assertSame('appVersionId', $tokens['{{modelNameId}}']);
+        $this->assertSame([
+            '{{modelName}}' => 'AppVersion',
+            '{{modelNameCamelCase}}' => 'appVersion',
+            '{{modelNameId}}' => 'appVersionId',
+            '{{modelNameSpaceCase}}' => 'app version',
+            '{{modelNameSpaceCasePlural}}' => 'app versions',
+            '{{tableName}}' => 'app_versions',
+            '{{routePrefix}}' => 'app-versions',
+        ], ModelName::tokens('AppVersion'));
     }
 
     #[Test]
-    public function test_token_keys_are_unique_so_no_substitution_is_shadowed(): void
+    public function test_every_stub_token_is_one_the_map_resolves(): void
     {
-        $tokens = ModelName::tokens('AppVersion');
+        $tokens = ModelName::tokens('AppVersion') + ['{{authGuard}}' => 'sanctum'];
 
-        $this->assertCount(16, $tokens);
-        $this->assertSame(array_unique(array_keys($tokens)), array_keys($tokens));
+        foreach (glob(dirname(__DIR__, 2).'/src/Stubs/*.stub') ?: [] as $stub) {
+            $this->assertStringNotContainsString('{{', strtr((string) file_get_contents($stub), $tokens), basename($stub));
+        }
+    }
+
+    /**
+     * The table Eloquent derives for each name, so the generated model needs no $table.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function eloquentTableNameProvider(): array
+    {
+        return [
+            'compound' => ['AppVersion', 'app_versions'],
+            'irregular plural' => ['Person', 'people'],
+            'uncountable-style plural' => ['Datum', 'data'],
+            'trailing acronym' => ['ProductSKU', 'product_s_k_u_s'],
+            'leading acronym' => ['OAuthClient', 'o_auth_clients'],
+        ];
     }
 
     #[Test]
-    public function test_tokens_handle_an_irregular_plural(): void
+    #[DataProvider('eloquentTableNameProvider')]
+    public function test_table_name_is_the_one_eloquent_derives(string $modelName, string $tableName): void
     {
-        $tokens = ModelName::tokens('Person');
-
-        $this->assertSame('People', $tokens['{{modelNamePlural}}']);
-        $this->assertSame('people', $tokens['{{modelNameSnakeCasePlural}}']);
-    }
-
-    #[Test]
-    public function test_table_name_is_snake_case_plural(): void
-    {
-        $this->assertSame('app_versions', ModelName::tableName('AppVersion'));
-    }
-
-    #[Test]
-    public function test_table_constant_name_is_upper_snake_case_plural(): void
-    {
-        $this->assertSame('APP_VERSIONS', ModelName::tableConstantName('AppVersion'));
+        $this->assertSame($tableName, ModelName::tableName($modelName));
     }
 
     #[Test]
@@ -117,12 +116,9 @@ class ModelNameTest extends TestCase
         $this->assertSame('app-versions', ModelName::routePrefix('AppVersion'));
     }
 
-    public function test_permissions_gate_create_update_and_delete(): void
+    #[Test]
+    public function test_ability_is_namespaced_by_the_table(): void
     {
-        $this->assertSame([
-            'CREATE_APP_VERSION' => 'create_app_version',
-            'UPDATE_APP_VERSION' => 'update_app_version',
-            'DELETE_APP_VERSION' => 'delete_app_version',
-        ], ModelName::permissions('AppVersion'));
+        $this->assertSame('app_versions.create', ModelName::ability('AppVersion', 'create'));
     }
 }
